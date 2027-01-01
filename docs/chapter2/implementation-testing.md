@@ -206,14 +206,14 @@ TDDサイクル：
 デバッグ環境を構築してください。
 
 デバッグツール：
-- VS Code デバッガー設定
+- Kiro IDEのデバッガー設定（VS Codeと同じ形式）
 - Chrome DevTools連携
 - Node.js デバッガー
 - React Developer Tools
 - Redux DevTools（使用する場合）
 
 設定内容：
-- launch.json（VS Code）
+- .vscode/launch.json
 - ブレークポイント設定
 - ソースマップ設定
 - ログレベル設定
@@ -237,7 +237,7 @@ TDDサイクル：
 - バンドルサイズ
 
 使用ツール：
-- webpack-bundle-analyzer
+- rollup-plugin-visualizer（Viteのバンドル分析）
 - React Profiler
 - Node.js Performance Hooks
 - PostgreSQL EXPLAIN
@@ -249,34 +249,25 @@ TDDサイクル：
 
 ### 4.1 Kiro Hooksの基本設定
 
-Kiro Hooksは、イベントトリガーによる自動化機能です。ファイル保存時やボタンクリック時にエージェント実行を自動的に開始できます。
+Kiro Hooksは、決まったタイミングで処理を自動実行する機能です。ここでは、**エージェントがTypeScriptファイルを変更した後**に型チェックを実行します。
 
-**Hooksの設定方法**:
-1. エクスプローラービューの「Agent Hooks」セクションから設定
-2. コマンドパレットで「Open Kiro Hook UI」を検索して実行
+> 📝 自分でエディタから保存したときは動きません。その場合は、`npm run test -- --watch`のようなテストツールの監視機能を使います。
 
-**Hooksの活用例**:
-- ファイル保存時にテストを自動実行
-- 翻訳ファイル更新時に他言語も自動更新
-- 手動トリガーでREADMEのスペルチェック実行
-
-自動テスト実行のためのHooks設定：
+Kiroのチャットで次のように依頼します。
 
 ```
-Kiro Hooksを設定して、ファイル保存時に自動テストを実行したいです。
+エージェントがsrc配下の.tsまたは.tsxファイルを変更した後に、
+npm run type-check を実行するHookを.kiro/hooks/に作成してください。
 
-設定内容：
-- ファイル保存時のトリガー
-- 変更されたファイルに関連するテストのみ実行
-- テスト結果の通知
-- 失敗時のエラー表示
-
-対象ファイル：
-- TypeScriptファイル（.ts, .tsx）
-- テストファイル（.test.ts, .spec.ts）
-
-Hookの設定方法と実行スクリプトを作成してください。
+失敗した場合は、エラーの内容を説明してください。
+作成する前に、実行するタイミングとコマンドを見せてください。
 ```
+
+作成されたら、次の順に確認します。
+
+1. Hookの一覧で、有効になっていることを確認します。
+2. `src`配下の`.ts`ファイルに小さな変更を加えるよう、Kiroに頼みます。
+3. 型チェックが実行されることを確認します。
 
 > 📖 **詳細**: Hooksの完全ガイドは[機能リファレンス](../features/hooks-guide.md)を参照してください
 
@@ -285,12 +276,12 @@ Hookの設定方法と実行スクリプトを作成してください。
 効率的なテスト実行戦略：
 
 ```
-段階的なテスト実行Hookを設定してください。
+段階的にテストを実行する仕組みを設定してください。
 
 実行段階：
-1. 保存時: 関連する単体テストのみ
-2. コミット前: 全単体テスト + 静的解析
-3. プッシュ前: 統合テスト + E2Eテスト
+1. エージェントの変更後: 関連する単体テストのみ（Kiro Hooks）
+2. コミット前: 変更したファイルの静的解析（Husky + lint-staged）
+3. プルリクエスト: 全単体テスト + 統合テスト + E2Eテスト（GitHub Actions）
 
 各段階での実行内容：
 - テスト範囲
@@ -317,7 +308,6 @@ Hookの設定方法と実行スクリプトを作成してください。
 
 表示方法：
 - コンソール出力
-- VS Code通知
 - HTMLレポート生成
 - Slack通知（オプション）
 
@@ -357,16 +347,15 @@ Hookの設定方法と実行スクリプトを作成してください。
 自動リファクタリングの仕組みを構築してください。
 
 対象：
-- 未使用コードの削除
+- 未使用コードの検出（削除は確認してから）
 - import文の整理
 - コードフォーマット
 - 型定義の最適化
 - 依存関係の整理
 
 実行タイミング：
-- ファイル保存時
-- コミット前
-- 定期実行（週次）
+- フォーマットとimport文の整理: コミット前
+- そのほか: 手動で実行し、差分を確認
 
 安全性を確保するための検証手順も含めてください。
 ```
@@ -477,27 +466,25 @@ WebSocketを使ったリアルタイム機能：
 
 **症状**: 同じテストが成功したり失敗したりする
 
-以下は、テストランナーとアプリケーションの`createUser`を利用する部分の抜粋です。
+主な原因は、非同期の処理が終わる前に結果を確認していることです。以下は、Playwrightのテストの抜粋です。保存ボタンを押した後、少し遅れて「保存しました」と表示される画面を想定しています。
 
 ```typescript excerpt
-// 問題のあるテスト
-test('user creation', async () => {
-  const user = await createUser({ name: 'Test User' });
-  expect(user.id).toBeDefined(); // IDが非同期で生成される場合、不安定
+// 問題のあるテスト: 表示を待たずに、その瞬間の状態を確認している
+test('保存すると完了メッセージが出る', async ({ page }) => {
+  await page.goto('/profile');
+  await page.getByRole('button', { name: '保存' }).click();
+  expect(await page.getByText('保存しました').isVisible()).toBe(true);
 });
 
-// 改善されたテスト
-test('user creation', async () => {
-  const userData = { name: 'Test User' };
-  const user = await createUser(userData);
-  
-  expect(user).toMatchObject({
-    name: userData.name,
-    id: expect.any(String),
-    createdAt: expect.any(Date)
-  });
+// 改善したテスト: 条件を満たすまで待つ
+test('保存すると完了メッセージが出る', async ({ page }) => {
+  await page.goto('/profile');
+  await page.getByRole('button', { name: '保存' }).click();
+  await expect(page.getByText('保存しました')).toBeVisible();
 });
 ```
+
+固定の待ち時間（`waitForTimeout(3000)`など）は、環境によって足りなかったり無駄に長くなったりするため使いません。テスト同士が同じデータを使っていることも、よくある原因です。
 
 #### 問題2: メモリリーク
 
@@ -667,16 +654,23 @@ async function loadUsers() {
 
 ---
 
-<div align="center">
+### 🔗 関連リソース
+- [🌐 Webアプリの設計・設定サンプル](../../examples/webapp-backup/)
+- [🛠️ トラブルシューティング](../troubleshooting/common-issues.md)
+- [❓ FAQ](../troubleshooting/faq.md)
 
-| [← 📝 設計・レビュー・実装](design-review-implementation.md) | [🏠 目次](../../README.md) | [🔀 Git PR →](git-pr-workflow.md) |
-|:---:|:---:|:---:|
-
-</div>
+<!-- footer:start 自動生成。変更は scripts/update-footers.js -->
 
 ---
 
-### 🔗 関連リソース
-- [🌐 Webアプリ完成版](../../examples/webapp-backup/)
-- [🛠️ トラブルシューティング](../troubleshooting/common-issues.md)
-- [❓ FAQ](../troubleshooting/faq.md)
+- **第2章** 6 / 7 ■■■■■■□
+- **全体** 9 / 13 ■■■■■■■■■□□□□
+- **読む時間の目安** 約5分（演習を除く）
+
+| 前のページ | 目次 | 次のページ |
+|:---|:---:|---:|
+| [← 設計・レビュー・実装](design-review-implementation.md) | [🏠 目次](../../README.md) | [Git連携とPR →](git-pr-workflow.md) |
+
+[↑ このページの先頭へ戻る](#実装とテストの実践ガイド)
+
+<!-- footer:end -->

@@ -75,9 +75,9 @@ class DatabaseConnection {
 ```
 データベース接続のSingletonパターンを実装してください。
 以下の要件を満たしてください：
-- インスタンスは1つのみ
-- スレッドセーフな実装
-- 接続プールの管理
+- 1つのNode.jsプロセスで、接続プールを1つだけ共有する
+- テストでは別の接続に差し替えられる
+- 終了時に接続を閉じる
 ```
 
 #### Factory パターン
@@ -249,7 +249,7 @@ class Sorter {
 
 `.kiro/steering/design-patterns.md`を作成：
 
-```markdown
+````markdown
 ---
 inclusion: always
 ---
@@ -284,7 +284,7 @@ class DatabaseUserRepository implements UserRepository {
   // 実装
 }
 ```
-```
+````
 
 #### 1.2 パターンテンプレートの作成
 
@@ -383,7 +383,10 @@ Repository パターンのテンプレートを作成してください。
 **問題**: ロジックとUIの分離
 
 **解決策**:
-```typescript
+
+`User`型、`useUsers`フック、React Routerの`useNavigate`があるアプリの抜粋です。
+
+```tsx excerpt
 // Presentational Component
 interface UserListProps {
   users: User[];
@@ -397,8 +400,10 @@ const UserList: React.FC<UserListProps> = ({ users, onUserSelect, loading }) => 
   return (
     <ul>
       {users.map(user => (
-        <li key={user.id} onClick={() => onUserSelect(user)}>
-          {user.name}
+        <li key={user.id}>
+          <button type="button" onClick={() => onUserSelect(user)}>
+            {user.name}
+          </button>
         </li>
       ))}
     </ul>
@@ -430,7 +435,7 @@ const UserListContainer: React.FC = () => {
 
 **解決策**:
 ```tsx
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 // カスタムフック
 const useLocalStorage = <T,>(key: string, initialValue: T) => {
@@ -443,20 +448,19 @@ const useLocalStorage = <T,>(key: string, initialValue: T) => {
     }
   });
 
-  const setValue = (value: T | ((val: T) => T)) => {
+  // 値が変わったらlocalStorageに保存する
+  useEffect(() => {
     try {
-      const valueToStore = value instanceof Function ? value(storedValue) : value;
-      setStoredValue(valueToStore);
-      window.localStorage.setItem(key, JSON.stringify(valueToStore));
+      window.localStorage.setItem(key, JSON.stringify(storedValue));
     } catch (error) {
       console.error(error);
     }
-  };
+  }, [key, storedValue]);
 
-  return [storedValue, setValue] as const;
+  return [storedValue, setStoredValue] as const;
 };
 
-// 使用例
+// 使用例（keyは固定の文字列を渡す）
 const UserSettings = () => {
   const [theme, setTheme] = useLocalStorage('theme', 'light');
   
@@ -608,7 +612,7 @@ app.use('/api/protected', authMiddleware);
 
 特定した問題に対するパターンを標準化：
 
-```markdown
+````markdown
 ## プロジェクト固有パターン
 
 ### API エラーハンドリングパターン
@@ -638,7 +642,8 @@ const errorHandler = (error: Error, req: Request, res: Response, next: NextFunct
     });
   }
   
-  // 予期しないエラー
+  // 予期しないエラーは詳細をログにだけ残す
+  console.error(error);
   res.status(500).json({
     success: false,
     error: {
@@ -647,23 +652,23 @@ const errorHandler = (error: Error, req: Request, res: Response, next: NextFunct
   });
 };
 ```
-```
+````
 
 ### ステップ2: パターンドキュメントの作成
 
 #### 2.1 パターンカタログの構築
 
-```markdown
+````markdown
 # プロジェクトパターンカタログ
 
 ## 目次
-1. [データアクセスパターン](#data-access)
-2. [API設計パターン](#api-design)
-3. [認証パターン](#authentication)
-4. [エラーハンドリングパターン](#error-handling)
-5. [テストパターン](#testing)
+1. データアクセスパターン
+2. API設計パターン
+3. 認証パターン
+4. エラーハンドリングパターン
+5. テストパターン
 
-## データアクセスパターン {#data-access}
+## データアクセスパターン
 
 ### Repository + Unit of Work パターン
 
@@ -695,7 +700,7 @@ async function saveOrder(userId: string, items: OrderItem[]) {
   }
 }
 ```
-```
+````
 
 #### 2.2 パターン適用ガイド
 
@@ -789,16 +794,23 @@ async function saveOrder(userId: string, items: OrderItem[]) {
 
 ---
 
-<div align="center">
-
-| [← 📋 Steering設計原則](steering-design-principles.md) | [🏠 目次](../../README.md) | [📝 設計・レビュー・実装 →](design-review-implementation.md) |
-|:---:|:---:|:---:|
-
-</div>
-
----
-
 ### 🔗 関連リソース
 - [📋 Steeringファイル設計原則](steering-design-principles.md)
 - [🛠️ トラブルシューティング](../troubleshooting/common-issues.md)
 - [📁 設定テンプレート](../../templates/steering/)
+
+<!-- footer:start 自動生成。変更は scripts/update-footers.js -->
+
+---
+
+- **第2章** 4 / 7 ■■■■□□□
+- **全体** 7 / 13 ■■■■■■■□□□□□□
+- **読む時間の目安** 約5分（演習を除く）
+
+| 前のページ | 目次 | 次のページ |
+|:---|:---:|---:|
+| [← Steering設計原則](steering-design-principles.md) | [🏠 目次](../../README.md) | [設計・レビュー・実装 →](design-review-implementation.md) |
+
+[↑ このページの先頭へ戻る](#設計原則に必要なパタン言語の解説を作ろう)
+
+<!-- footer:end -->

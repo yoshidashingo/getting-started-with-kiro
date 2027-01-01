@@ -98,6 +98,7 @@ class TetrisGame {
         this.gamePaused = false;
         this.dropTime = 0;
         this.dropInterval = 1000; // 1秒間隔で落下
+        this.frameId = null; // 予約済みの描画フレーム
         
         // DOM要素の参照
         this.scoreElement = document.getElementById('score');
@@ -139,7 +140,15 @@ class TetrisGame {
      * @param {KeyboardEvent} event - キーボードイベント
      */
     handleKeyPress(event) {
-        if (!this.gameRunning || this.gamePaused) return;
+        if (!this.gameRunning) return;
+        
+        // 一時停止中もPキーだけは受け付ける
+        if (event.code === 'KeyP') {
+            event.preventDefault();
+            if (!event.repeat) this.togglePause();
+            return;
+        }
+        if (this.gamePaused) return;
         
         switch(event.code) {
             case 'ArrowLeft':
@@ -161,10 +170,6 @@ class TetrisGame {
             case 'Space':
                 event.preventDefault();
                 this.hardDrop();
-                break;
-            case 'KeyP':
-                event.preventDefault();
-                this.togglePause();
                 break;
         }
     }
@@ -189,9 +194,10 @@ class TetrisGame {
         // UI更新
         this.updateScore();
         this.gameOverElement.classList.add('hidden');
+        document.getElementById('pauseBtn').textContent = '一時停止';
         
         // ゲームループ開始
-        this.gameLoop();
+        this.startGameLoop();
     }
     
     /**
@@ -406,8 +412,16 @@ class TetrisGame {
         pauseBtn.textContent = this.gamePaused ? '再開' : '一時停止';
         
         if (!this.gamePaused) {
-            this.gameLoop();
+            this.startGameLoop();
         }
+    }
+    
+    /**
+     * 予約済みのフレームを取り消し、ループを1本だけ開始
+     */
+    startGameLoop() {
+        cancelAnimationFrame(this.frameId);
+        this.gameLoop();
     }
     
     /**
@@ -430,7 +444,7 @@ class TetrisGame {
         this.draw();
         
         // 次のフレーム
-        requestAnimationFrame(() => this.gameLoop());
+        this.frameId = requestAnimationFrame(() => this.gameLoop());
     }
     
     /**

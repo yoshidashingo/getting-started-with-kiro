@@ -45,11 +45,10 @@ cp -i templates/mcp/web-development.json .kiro/settings/mcp.json
 
 ```bash
 # 設定ファイルの構文チェック
-cat .kiro/settings/mcp.json | python -m json.tool
-
-# Kiroでの設定確認
-# Kiroを再起動して設定を読み込み
+python3 -m json.tool .kiro/settings/mcp.json
 ```
+
+ファイルを保存すると、Kiroが自動で再接続します。
 
 ## 📋 テンプレート詳細
 
@@ -73,10 +72,10 @@ Webアプリケーション開発に特化した設定。
 
 **含まれるMCPサーバー:**
 - AWS Documentation MCP
-- GitHub MCP
-- Playwright MCP
-- Database MCP
-- Docker MCP
+- GitHub MCP（公式リモートサーバー、読み取り専用）
+- Playwright MCP（公式npmパッケージ、Node.js 20以上）
+
+GitHub MCPには環境変数`GITHUB_PERSONAL_ACCESS_TOKEN`が必要です。Kiroの設定「Mcp Approved Env Vars」でこの変数名も許可します。データベースやDocker用のサーバーは、提供元と権限を確かめてから追加してください。
 
 **適用場面:**
 - フルスタックWeb開発
@@ -94,7 +93,7 @@ Webアプリケーション開発に特化した設定。
   "mcpServers": {
     "server-name": {
       "env": {
-        "FASTMCP_LOG_LEVEL": "DEBUG",  // 開発時はDEBUG、本番はERROR
+        "FASTMCP_LOG_LEVEL": "DEBUG",  // 調査時だけDEBUG、普段はERROR
         "AWS_REGION": "[AWS_REGION]",
         "CUSTOM_CONFIG": "[YOUR_VALUE]"
       }
@@ -122,7 +121,7 @@ Webアプリケーション開発に特化した設定。
 
 ### 条件付き有効化
 
-設定例では`development-only-server`を有効にし、`production-server`を無効にしています。
+設定例では架空の`development-only-server`を有効にし、`production-server`を無効にしています。
 
 ```json
 {
@@ -161,7 +160,7 @@ uv --version
 uvx server-package@latest
 
 # 設定ファイルの構文確認
-cat .kiro/settings/mcp.json | python -m json.tool
+python3 -m json.tool .kiro/settings/mcp.json
 ```
 
 #### 2. 権限エラー
@@ -187,23 +186,14 @@ export PATH="$HOME/.local/bin:$PATH"
 MCPサーバーの変更が反映されない
 
 **解決方法:**
-```bash
-# Kiroの再起動
-# または MCP Server viewから再接続
-```
+JSONの構文を確認し、ファイルを保存し直します。反映されない場合は、KiroパネルのMCPサーバー一覧から再接続し、出力パネルの「Kiro - MCP Logs」を確認してください。
 
 ## 📚 関連ドキュメント
 
 - [Kiro MCP公式ドキュメント](https://kiro.dev/docs/mcp)
 - [AWS Documentation MCP](https://awslabs.github.io/mcp/servers/aws-documentation-mcp-server)
-- [GitHub MCP](https://github.com/modelcontextprotocol/servers)
-- [Playwright MCP](https://github.com/modelcontextprotocol/servers/tree/main/src/playwright)
-
-## 🔄 更新履歴
-
-- v1.0.0: 初期テンプレート作成
-- v1.1.0: AWS中心設定を追加
-- v1.2.0: モバイル開発用設定を追加
+- [GitHub MCP](https://github.com/github/github-mcp-server)
+- [Playwright MCP](https://github.com/microsoft/playwright-mcp)
 
 ---
 

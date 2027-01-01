@@ -6,7 +6,9 @@ inclusion: manual
 
 このファイルは、チャットで明示的に参照した時のみ読み込まれます。
 
-使用方法: #Steering deployment-procedures
+使用方法: ファイル名が`deployment-procedures.md`なら、`#deployment-procedures`または`/deployment-procedures`と入力
+
+このファイルのコマンドは例です。`deploy:staging`などのscriptsを自分のプロジェクトに合わせて書き換えてください。
 
 ## 事前チェックリスト
 - [ ] 全てのテストが通過していること
@@ -20,9 +22,9 @@ inclusion: manual
 ### 1. 環境変数の設定
 ```bash
 export ENVIRONMENT=staging
-export DATABASE_URL=staging_db_url
-export API_KEY=staging_api_key
 ```
+
+`DATABASE_URL`や`API_KEY`などの秘密情報は、シークレット管理サービスやCIのsecretsから渡します。このファイルには書きません。
 
 ### 2. ビルドの作成
 ```bash

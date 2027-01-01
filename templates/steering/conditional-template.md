@@ -1,12 +1,12 @@
 ---
 inclusion: fileMatch
-fileMatchPattern: 'src/**/*.{ts,tsx}'
+fileMatchPattern: ['src/**/*.ts', 'src/**/*.tsx']
 ---
 
 # TypeScript/React 開発ガイドライン
 
-このファイルは、src/配下の.tsまたは.tsxファイルを
-編集する時のみ適用されます。
+このファイルは、src/配下の.tsまたは.tsxファイルが
+チャットのコンテキストに入った時だけ読み込まれます。
 
 ## 命名規則
 - 変数・関数: camelCase

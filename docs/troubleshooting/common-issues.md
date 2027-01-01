@@ -1,97 +1,63 @@
 # よくある問題と解決方法
 
-このドキュメントでは、Kiroを使用する際によく遭遇する問題とその解決方法を説明します。問題が発生した際は、まずこちらを確認してください。
+Kiro IDEでよくある問題と、その解決方法をまとめました。
 
-## インストール関連の問題
+## インストールとサインインの問題
 
-### 1. Kiroがインストールできない
+### 1. Kiroがインストールできない・起動しない
 
-**症状:**
-- インストールコマンドが失敗する
-- 権限エラーが表示される
+Kiro IDEは、[公式のダウンロードページ](https://kiro.dev/downloads/)のインストーラーで導入します。`npm install`では導入できません。Node.jsもKiro本体の動作には不要です。
 
-**原因と解決方法:**
+- **対応OSを確認する**: ダウンロードページに書かれたOSとCPUの種類（Apple silicon、Intelなど）に合うものを選びます。
+- **macOSで「Kiroは壊れているため開けません」と表示される**: 公式サイトから入手したものであることを確かめてから、「システム設定」→「プライバシーとセキュリティ」で「このまま開く」を選びます。それでも開けない場合は、[公式の対処手順](https://kiro.dev/docs/ide/troubleshooting/)に進みます。
 
-#### Node.jsのバージョンが古い
-```bash
-# Node.jsのバージョンを確認
-node --version
+### 2. サインインできない
 
-# 推奨: Node.js 18以上を使用
-# Node.jsを最新版にアップデート
-```
+1. ブラウザが開いたか、サインインの完了後にKiroへ戻ったかを確認します。
+2. Kiroを再起動して、もう一度試します。
+3. 会社のネットワークでは、プロキシやファイアウォールが通信を止めていることがあります。Kiroの「Settings」→「Proxy」を確認し、ネットワーク管理者に[許可が必要な接続先](https://kiro.dev/docs/privacy-and-security/firewalls/)を伝えます。
 
-#### 権限の問題（macOS/Linux）
-```bash
-# sudoを使用してインストール
-sudo npm install -g kiro
+### 3. `kiro`コマンドが見つからない
 
-# または、npmの権限設定を変更
-npm config set prefix ~/.npm-global
-export PATH=~/.npm-global/bin:$PATH
-```
+`kiro`は、ターミナルからKiro IDEを開くためのコマンドです。使えなくても、Kiroのメニューからフォルダを開けば学習を進められます。
 
-#### ネットワーク接続の問題
-```bash
-# プロキシ設定が必要な場合
-npm config set proxy http://proxy.company.com:8080
-npm config set https-proxy http://proxy.company.com:8080
-```
-
-### 2. Kiroコマンドが見つからない
-
-**症状:**
-```
-kiro: command not found
-```
-
-**解決方法:**
-```bash
-# PATHの確認
-echo $PATH
-
-# npmのグローバルインストールパスを確認
-npm config get prefix
-
-# .bashrcまたは.zshrcにパスを追加
-export PATH="$(npm config get prefix)/bin:$PATH"
-```
+1. ターミナルを開き直します。
+2. Kiroでコマンドパレット（`Cmd/Ctrl + Shift + P`）を開き、`shell command`で検索します。`kiro`をPATHに追加する項目があれば実行します。
 
 ## 設定関連の問題
 
-### 3. MCP設定が反映されない
-
-**症状:**
-- MCP設定を追加したが、ツールが使用できない
-- 設定ファイルを変更しても反映されない
-
-**解決方法:**
+### 4. MCP設定が反映されない
 
 #### 設定ファイルの場所を確認
+
+| 範囲 | 場所 |
+|---|---|
+| このプロジェクトだけ | `.kiro/settings/mcp.json` |
+| すべてのプロジェクト | `~/.kiro/settings/mcp.json` |
+
+両方に同じ名前のサーバーがある場合は、プロジェクトの設定が優先されます。
+
+#### 実行に必要なコマンドを確認
+
+`command`が`uvx`のサーバーには`uv`が、`npx`のサーバーにはNode.jsが必要です。
+
 ```bash
-# ワークスペース設定（プロジェクト固有）
-.kiro/settings/mcp.json
-
-# ユーザー設定（グローバル）
-~/.kiro/settings/mcp.json
-```
-
-> 💡 **設定のマージ**: 両方の設定ファイルが存在する場合、設定はマージされ、ワークスペースレベルの設定が優先されます。
-
-#### uvxのインストール確認
-```bash
-# uvとuvxのインストール確認
-uv --version
 uvx --version
-
-# インストールされていない場合
-curl -LsSf https://astral.sh/uv/install.sh | sh
-source ~/.bashrc  # または ~/.zshrc
+npx --version
 ```
 
-> ⚠️ **重要**: `uvx install <package>`のようなコマンドは存在しません。`uvx`は指定されたパッケージを自動的にダウンロードして実行します。
+`uvx`がない場合は、[uvの公式手順](https://docs.astral.sh/uv/getting-started/installation/)でインストールし、Kiroを再起動します。
 
-#### JSON形式の確認
+#### JSONの形式を確認
+
+```bash
+python3 -m json.tool .kiro/settings/mcp.json
+```
+
+エラーが出たら、表示された行の前後で、カンマの過不足や引用符の閉じ忘れを探します。
+
+正しい設定の例です。
+
 ```json
 {
   "mcpServers": {
@@ -102,60 +68,41 @@ source ~/.bashrc  # または ~/.zshrc
         "FASTMCP_LOG_LEVEL": "ERROR"
       },
       "disabled": false,
-      "autoApprove": [
-        "read_documentation",
-        "search_documentation"
-      ]
+      "autoApprove": []
     }
   }
 }
 ```
 
-#### MCPサーバーの再接続
-1. 設定ファイルを保存（自動的に再接続される）
-2. または、MCP Server viewで該当サーバーを確認
-3. コマンドパレットから「MCP」を検索して再接続
+#### 接続を確認
 
-#### MCPサーバーのテスト
-> 💡 **推奨方法**: 設定確認前に、直接ツールを試すのが推奨されます。
+1. 設定ファイルを保存します。自動で再接続されます。
+2. KiroパネルのMCPサーバー一覧で状態を確認します。
+3. 接続できない場合は、出力パネルで「Kiro - MCP Logs」を選び、エラーを読みます。
+4. 接続できたら、ツール名を挙げて頼みます。
 
 ```
-# Kiroのチャットで直接テスト
-Amazon S3について教えてください。
-
-# MCPが正常に動作していれば、
-# AWS Documentation MCPを使用して情報を取得します
+aws-docsのsearch_documentationを使って、S3のバージョニングを調べてください。
+参照したページのURLも教えてください。
 ```
 
-### 4. Steeringファイルが適用されない
+チャットにツールの実行が表示されれば成功です。「S3について教えて」だけでは、MCPを使わずに答えることがあります。
 
-**症状:**
-- Steeringファイルを作成したが、AIの動作が変わらない
-- 設定が無視されているように見える
+> 📖 **詳細**: [MCP設定完全ガイド](../features/mcp-configuration.md)
 
-**解決方法:**
+### 5. Steeringファイルが適用されない
 
-#### ファイルの配置場所を確認
-```
-.kiro/steering/
-├── 00-project-basics.md      # 常に適用
-├── 10-coding-standards.md    # 常に適用
-├── 30-frontend-rules.md      # 条件付き適用
-└── 90-deployment.md          # 手動適用
-```
+- **場所**: `.kiro/steering/`の直下に、拡張子`.md`で置いているか確認します。
+- **front matter**: ファイルの1行目が`---`か確認します。前に空行、見出し、コメントがあると認識されません。
+- **`inclusion`の値**: 次の4つのどれかです。
 
-#### Front-matter設定の確認
+| 値 | 適用される場面 |
+|---|---|
+| `always` | 常に |
+| `fileMatch` | `fileMatchPattern`に合うファイルを扱うとき |
+| `manual` | `#ファイル名`または`/ファイル名`で呼び出したとき（`.md`は付けない） |
+| `auto` | `description`に合う依頼だとKiroが判断したとき |
 
-**常に適用:**
-```markdown
----
-inclusion: always
----
-
-# プロジェクト基本情報
-```
-
-**条件付き適用:**
 ```markdown
 ---
 inclusion: fileMatch
@@ -165,253 +112,119 @@ fileMatchPattern: 'src/**/*.tsx'
 # React コンポーネント規約
 ```
 
-> ⚠️ **注意**: `fileMatchPattern`には必ずクォート（`'`または`"`）が必要です。
+- **ファイル参照**: `#[[file:docs/openapi.yaml]]`のように、ワークスペースのルートからのパスを書きます。
 
-**手動適用:**
-```markdown
----
-inclusion: manual
----
-
-# デプロイメント手順書
-
-使用方法: #Steering deployment-procedures
-```
-
-#### ファイル参照の確認
-
-外部ファイルを参照する場合：
-
-```markdown
----
-inclusion: always
----
-
-# API設計ガイド
-
-## OpenAPI仕様
-#[[file:../docs/openapi.yaml]]
-```
-
-**確認事項:**
-- 相対パスが正しいか
-- 参照ファイルが存在するか
-- ファイルパスにスペースが含まれていないか
+> 📖 **詳細**: [Steering高度な使用方法ガイド](../features/steering-advanced.md)
 
 ## 使用時の問題
 
-### 5. AIの応答が期待と異なる
+### 6. AIの応答が期待と異なる
 
-**症状:**
-- AIが意図しない動作をする
-- 生成されるコードが要求と合わない
+- 対象のファイルを`#file`で渡す
+- 期待する結果の例と、変えてほしくない範囲を書く
+- 大きな依頼は小さく分ける
+- 毎回伝えるルールはSteeringファイルに書く
+- 話題が変わったら新しいセッションを始める
 
-**解決方法:**
+### 7. ファイル操作でエラーが発生する
 
-#### コンテキストの確認
+「Permission denied」と表示される場合は、ファイルの所有者と権限を確認します。
+
 ```bash
-# 現在のコンテキストを確認
-#File, #Folder, #Problems, #Terminal, #Git Diff, #Codebase
-```
-
-#### プロンプトの改善
-- より具体的な指示を与える
-- 期待する結果の例を示す
-- ステップバイステップで指示する
-
-#### Steeringファイルの活用
-```markdown
-# プロジェクト固有のルール
-- コーディング規約
-- 使用するライブラリ
-- 避けるべきパターン
-```
-
-### 6. ファイル操作でエラーが発生する
-
-**症状:**
-```
-Permission denied
-File not found
-Cannot write to file
-```
-
-**解決方法:**
-
-#### ファイル権限の確認
-```bash
-# ファイル権限を確認
 ls -la filename
-
-# 権限を変更
-chmod 644 filename
 ```
 
-#### ディスク容量の確認
-```bash
-# ディスク使用量を確認
-df -h
+自分のファイルで書き込み権限だけがない場合は、`chmod u+w filename`で追加できます。所有者が自分でない場合や、システムのファイルの場合は、`sudo`で強制せずに、作業する場所が正しいか確認してください。
 
-# 不要なファイルを削除
+「File not found」と表示される場合は、Kiroで開いているフォルダがプロジェクトのルートか確認します。
+
+### 8. 動作が遅い
+
+- **応答が遅い**: 新しいセッションを始め、`#codebase`や`#folder`の代わりに`#file`で必要なファイルだけを渡します。
+- **Kiro全体が遅い**: OSのタスクマネージャーやアクティビティモニタで、メモリとCPUの使用量を確認します。使っていない拡張機能とMCPサーバーを無効にします。
+
+### 9. ターミナルの結果が読み取られない
+
+1. コマンドパレットで`Kiro: Check for Updates`を実行します。
+2. `Kiro: Enable Shell Integration`を実行します。
+3. Kiroを再起動します。
+
+### 10. Kiroが勝手に変更する・毎回確認される
+
+権限モードを確認します。編集後に止まって確認したい場合はSupervisedを選びます。
+
+> 📖 **詳細**: [権限モードのガイド](../features/autonomy-modes.md)
+
+### 11. チャットで`#`の参照が使えない
+
+`#`を入力して、表示される候補から選びます。文字を貼り付けただけでは参照にならないことがあります。`#problems`が空の場合は、対象のファイルを開いて選択した状態にします。
+
+> 📖 **詳細**: [Chat Context完全ガイド](../features/chat-context.md)
+
+### 12. Specsで次の段階に進まない
+
+画面に次へ進むボタンがあれば押します。ボタンがなければ、進みたい段階を具体的に伝えます。
+
+```
+要件を承認します。design.mdの作成に進んでください。
 ```
 
-#### ファイルロックの解除
-- 他のエディタでファイルが開かれていないか確認
-- プロセスが異常終了していないか確認
+> 📖 **詳細**: [Specsワークフロー完全ガイド](../features/specs-workflow.md)
 
-### 7. パフォーマンスの問題
+### 13. Hooksが実行されない
 
-**症状:**
-- Kiroの動作が遅い
-- 応答に時間がかかる
+- Hookが有効になっているか確認します。
+- ファイルの変更で動くHookは、**エージェントがファイルを変更したとき**に動きます。自分でエディタから保存しても動きません。
+- `matcher`は正規表現です。`src/**/*.ts`のような書き方では一致しません。
 
-**解決方法:**
-
-#### メモリ使用量の確認
-```bash
-# メモリ使用量を確認
-top
-htop  # より詳細な情報
-```
-
-#### 大きなファイルの除外
-```gitignore
-# .gitignoreに追加
-node_modules/
-*.log
-dist/
-build/
-```
-
-#### コンテキストサイズの調整
-- 不要なファイルをコンテキストから除外
-- 大きなファイルは部分的に読み込み
+> 📖 **詳細**: [Hooks完全ガイド](../features/hooks-guide.md)
 
 ## エラーメッセージ別対処法
 
-### "Connection refused"
-**原因:** ネットワーク接続の問題
-**解決方法:**
-1. インターネット接続を確認
-2. ファイアウォール設定を確認
-3. プロキシ設定を確認
+| メッセージ | 確認すること |
+|---|---|
+| Connection refused | 接続先が起動しているか。ローカルの開発サーバーなら、URLとポート番号が合っているか |
+| Authentication failed | どのサービスのエラーか。Kiroならサインインし直す。MCPサーバーならトークンの期限と権限 |
+| Rate limit exceeded | 少し待ってから再試行する。続く場合は残りのクレジットを確認する |
+| Invalid JSON | `python3 -m json.tool ファイル名`で誤りの行を探す |
 
-### "Authentication failed"
-**原因:** 認証情報の問題
-**解決方法:**
-1. APIキーの確認
-2. 認証情報の再設定
-3. アカウント状態の確認
+秘密情報を含む設定ファイルを、オンラインのJSON検証サイトに貼り付けないでください。
 
-### "Rate limit exceeded"
-**原因:** API使用制限に達した
-**解決方法:**
-1. しばらく待ってから再試行
-2. 使用頻度を調整
-3. プランのアップグレードを検討
+## それでも解決しないとき
 
-### "Invalid JSON format"
-**原因:** 設定ファイルのJSON形式が不正
-**解決方法:**
-1. JSON形式を確認
-2. オンラインJSONバリデーターを使用
-3. 設定ファイルを再作成
+### 1. ログを確認する
 
-## トラブルシューティングの手順
+コマンドパレットで`Developer: Export Logs...`を実行するか、次の場所を開きます。
 
-### 1. 基本的な確認事項
-1. Kiroのバージョンを確認
-2. 設定ファイルの内容を確認
-3. エラーメッセージを記録
-4. 再現手順を整理
+| OS | 場所 |
+|---|---|
+| macOS | `~/Library/Application Support/Kiro/logs/` |
+| Windows | `%APPDATA%\Kiro\logs\` |
+| Linux | `~/.config/Kiro/logs/` |
 
-### 2. ログの確認
-```bash
-# Kiroのログを確認
-kiro --verbose
+### 2. 設定が原因か切り分ける
 
-# システムログを確認（macOS）
-log show --predicate 'process == "kiro"' --last 1h
+`.kiro`には、SpecやSteeringなどの成果物も入っています。**フォルダごと削除しないでください**。空の別フォルダをKiroで開き、そこでは問題が起きないことを確かめます。起きない場合は、MCPやHooksを1つずつ無効にして原因を探します。
 
-# システムログを確認（Linux）
-journalctl -u kiro --since "1 hour ago"
-```
+### 3. 更新または再インストールする
 
-### 3. 設定のリセット
-```bash
-# 設定をバックアップ
-cp -r .kiro .kiro.backup
+`Kiro: Check for Updates`で更新します。直らない場合は、OSの通常の方法でKiroを削除し、公式のインストーラーで入れ直します。
 
-# 設定をリセット
-rm -rf .kiro
-kiro init
-```
+### 4. 問い合わせる
 
-### 4. 再インストール
-```bash
-# Kiroをアンインストール
-npm uninstall -g kiro
+次の情報を用意して、[公式のGitHub Issues](https://github.com/kirodotdev/Kiro/issues)で同じ報告がないか探します。
 
-# キャッシュをクリア
-npm cache clean --force
+- OSとKiroのバージョン
+- エラーメッセージと、再現する手順
+- 期待していた動作
 
-# 再インストール
-npm install -g kiro@latest
-```
-
-## サポートを求める前に
-
-問題が解決しない場合は、以下の情報を準備してからサポートに連絡してください：
-
-### 必要な情報
-1. **環境情報**
-   - OS（macOS、Windows、Linux）
-   - Node.jsのバージョン
-   - Kiroのバージョン
-
-2. **エラー情報**
-   - 正確なエラーメッセージ
-   - エラーが発生する手順
-   - 期待していた動作
-
-3. **設定情報**
-   - 関連する設定ファイルの内容
-   - 使用しているMCPサーバー
-   - Steeringファイルの設定
-
-### 情報収集コマンド
-```bash
-# システム情報を収集
-echo "OS: $(uname -a)"
-echo "Node.js: $(node --version)"
-echo "npm: $(npm --version)"
-echo "Kiro: $(kiro --version)"
-
-# 設定情報を確認
-cat .kiro/settings/mcp.json
-ls -la .kiro/steering/
-```
+> ⚠️ ログと設定ファイルには、コード、ファイルのパス、トークンなどが含まれることがあります。公開の場所に貼る前に、必ず取り除いてください。
 
 ## 関連リンク
 
-- [Kiro公式ドキュメント](https://kiro.dev)
-- [GitHub Issues](https://github.com/kiro/kiro/issues)
-- [コミュニティフォーラム](https://community.kiro.dev)
+- [Kiro公式のトラブルシューティング](https://kiro.dev/docs/ide/troubleshooting/)
+- [Kiro公式のDiscord](https://kiro.dev/discord)
 - [FAQ](./faq.md)
-
----
-
-**注意:** このドキュメントは定期的に更新されます。最新の情報については公式ドキュメントを確認してください。---
-
-
----
-
-<div align="center">
-
-| [← 🧠 コンテキスト・メモリ管理](../chapter3/context-memory-management.md) | [🏠 目次](../../README.md) | [❓ FAQ →](faq.md) |
-|:---:|:---:|:---:|
-
-</div>
 
 ---
 
@@ -420,122 +233,17 @@ ls -la .kiro/steering/
 - [📁 サンプルプロジェクト](../../examples/)
 - [📖 目次](../../README.md)
 
+<!-- footer:start 自動生成。変更は scripts/update-footers.js -->
 
-## 最新機能関連の問題
+---
 
-### 8. Autopilot/Supervisedモードの切り替えができない
+- **困ったとき** 1 / 2 ■□
+- **読む時間の目安** 約8分（演習を除く）
 
-**症状:**
-- モードの切り替え方法が分からない
-- 意図しないモードで動作している
+| 前のページ | 目次 | 次のページ |
+|:---|:---:|---:|
+| なし | [🏠 目次](../../README.md) | [FAQ →](faq.md) |
 
-**解決方法:**
+[↑ このページの先頭へ戻る](#よくある問題と解決方法)
 
-#### モードの確認
-1. Kiroの設定画面を開く
-2. Autonomy Mode設定を確認
-3. 現在のモードを確認
-
-#### モードの使い分け
-- **Autopilot**: 高速開発、プロトタイピング、定型作業
-- **Supervised**: 学習段階、重要な変更、本番コード
-
-> 📖 **詳細**: [Autonomy Modes完全ガイド](../features/autonomy-modes.md)
-
-### 9. Chat Contextが機能しない
-
-**症状:**
-- `#File`や`#Folder`が認識されない
-- コンテキストが正しく読み込まれない
-
-**解決方法:**
-
-#### 構文の確認
-```
-# 正しい使用方法
-#File src/components/Button.tsx
-#Folder src/components/
-#Problems
-#Terminal
-#Git Diff
-#Codebase
-```
-
-#### ファイルパスの確認
-- ファイルが存在するか確認
-- パスが正しいか確認（相対パスまたは絶対パス）
-- スペースや特殊文字が含まれていないか確認
-
-#### コンテキストサイズの制限
-- 大きすぎるファイルは分割して参照
-- 必要な部分のみを指定
-
-> 📖 **詳細**: [Chat Context完全ガイド](../features/chat-context.md)
-
-### 10. Specsワークフローで次の段階に進めない
-
-**症状:**
-- 要件を承認したのに設計に進まない
-- 明示的な承認が認識されない
-
-**解決方法:**
-
-#### 明示的な承認表現を使用
-
-**OK（承認される）:**
-```
-「承認します」
-「はい、承認します」
-「良いです。次に進んでください」
-「OK、設計フェーズに進んでください」
-```
-
-**NG（承認されない）:**
-```
-「いいと思います」
-「概ね問題ないです」
-「進めてください」（曖昧）
-```
-
-#### 各段階での確認
-1. **要件段階**: 要件を確認 → 明示的に承認 → 設計へ
-2. **設計段階**: 設計を確認 → 明示的に承認 → タスクへ
-3. **タスク段階**: タスクを確認 → 明示的に承認 → 実装開始
-
-> 📖 **詳細**: [Specsワークフロー完全ガイド](../features/specs-workflow.md)
-
-### 11. Hooksが実行されない
-
-**症状:**
-- ファイル保存時にHookが実行されない
-- 手動トリガーが動作しない
-
-**解決方法:**
-
-#### Hook設定の確認
-```yaml
-# enabled が true になっているか確認
-enabled: true
-
-# filePattern が正しいか確認
-filePattern: 'src/**/*.ts'  # クォートが必要
-
-# trigger が適切か確認
-trigger: "onSave"  # または "manual"
-```
-
-#### Hook UIの確認
-1. エクスプローラービューの「Agent Hooks」セクションを開く
-2. Hookの状態を確認
-3. 必要に応じて再有効化
-
-#### デバッグ方法
-```yaml
-# 全てのファイルで試す
-filePattern: "**/*"
-
-# プロンプトを簡単にする
-prompt: "Hook が実行されました！"
-```
-
-> 📖 **詳細**: [Hooks完全ガイド](../features/hooks-guide.md)
+<!-- footer:end -->

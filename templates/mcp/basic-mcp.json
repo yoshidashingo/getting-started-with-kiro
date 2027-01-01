@@ -1,7 +1,7 @@
 {
   "_comment": "基本的なMCP設定 - 学習・個人プロジェクト用",
   "_description": "最小限のMCP設定で、Kiroの学習や小規模プロジェクトに適用",
-  "_usage": "cp templates/mcp/basic-mcp.json .kiro/settings/mcp.json",
+  "_usage": "mkdir -p .kiro/settings && cp -i templates/mcp/basic-mcp.json .kiro/settings/mcp.json",
   
   "mcpServers": {
     "awslabs.aws-documentation-mcp-server": {

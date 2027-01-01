@@ -7,7 +7,7 @@
 - [project-basics.md](project-basics.md) でプロジェクトの目的と制約を共有します。
 - [always-included-template.md](always-included-template.md) に常に守る規約を書きます。
 - [conditional-template.md](conditional-template.md) でTypeScriptやReactの規約を対象ファイルに絞ります。
-- [manual-template.md](manual-template.md) は設計レビューなど必要な作業のときに指定します。
+- [manual-template.md](manual-template.md) はデプロイなど、必要な作業のときだけ呼び出す手順書です。
 
 ## 🚀 使用方法
 
@@ -17,25 +17,24 @@
 mkdir -p .kiro/steering
 cp -i templates/steering/project-basics.md .kiro/steering/
 cp -i templates/steering/conditional-template.md .kiro/steering/coding-standards.md
-cp -i templates/steering/manual-template.md .kiro/steering/architecture-guide.md
+cp -i templates/steering/manual-template.md .kiro/steering/deployment-procedures.md
 ```
 
 ### 2. プロジェクトに合わせてカスタマイズ
 
 ```bash
 # プレースホルダーを実際の値に置換
-sed -i 's/\[PROJECT_NAME\]/my-awesome-project/g' .kiro/steering/*.md
-sed -i 's/\[TEAM_NAME\]/awesome-team/g' .kiro/steering/*.md
+perl -pi -e 's/\[PROJECT_NAME\]/my-awesome-project/g; s/\[TEAM_NAME\]/awesome-team/g' .kiro/steering/*.md
 ```
 
 ### 3. 条件付き適用の設定
 
-特定のファイルタイプにのみ適用する場合：
+特定のファイルタイプにのみ適用する場合（front matterは必ずファイルの先頭に置きます）：
 
 ```markdown
 ---
 inclusion: fileMatch
-fileMatchPattern: '*.tsx'
+fileMatchPattern: '**/*.tsx'
 ---
 
 # React コンポーネント規約
@@ -50,6 +49,8 @@ inclusion: manual
 
 # MVP開発フェーズ専用ガイド
 ```
+
+ファイル名が`mvp-guide.md`なら、チャットで`#mvp-guide`または`/mvp-guide`と入力して呼び出します。
 
 ## 📋 コピー後に書き込む内容の例
 
@@ -81,19 +82,16 @@ inclusion: manual
 - コードレビュー
 - 品質チェック
 
-### architecture-guide.md
-システム設計の指針とパターン。
+### deployment-procedures.md
+デプロイ手順書。チャットで`#deployment-procedures`または`/deployment-procedures`と入力して呼び出します。
 
 **含まれる内容:**
-- 設計原則
-- アーキテクチャパターン
-- データフロー
-- セキュリティ考慮事項
+- 事前チェックリスト
+- ステージングと本番のデプロイ手順
+- ロールバック手順
 
 **適用場面:**
-- 設計フェーズ
-- アーキテクチャレビュー
-- 技術選択時
+- デプロイの準備と実施
 
 ## 🔧 カスタマイズ方法
 
@@ -117,17 +115,21 @@ inclusion: manual
 #!/bin/bash
 # customize-steering.sh
 
-PROJECT_NAME="my-project"
-TEAM_NAME="dev-team"
-TECH_STACK="React + Node.js"
+export PROJECT_NAME="my-project"
+export TEAM_NAME="dev-team"
+export TECH_STACK="React + Node.js"
 
 # .kiro/steering/ 内の全ファイルを対象に置換
-find .kiro/steering/ -name "*.md" -exec sed -i "s/\[PROJECT_NAME\]/$PROJECT_NAME/g" {} \;
-find .kiro/steering/ -name "*.md" -exec sed -i "s/\[TEAM_NAME\]/$TEAM_NAME/g" {} \;
-find .kiro/steering/ -name "*.md" -exec sed -i "s/\[TECH_STACK\]/$TECH_STACK/g" {} \;
+find .kiro/steering -name "*.md" -exec perl -pi -e '
+  s/\[PROJECT_NAME\]/$ENV{PROJECT_NAME}/g;
+  s/\[TEAM_NAME\]/$ENV{TEAM_NAME}/g;
+  s/\[TECH_STACK\]/$ENV{TECH_STACK}/g;
+' {} +
 ```
 
 ### 外部ファイル参照の追加
+
+パスは、Steeringファイルの場所ではなくワークスペースのルートから書きます。
 
 ```markdown
 ## API設計ガイド
@@ -149,7 +151,7 @@ find .kiro/steering/ -name "*.md" -exec sed -i "s/\[TECH_STACK\]/$TECH_STACK/g" 
 # 導入順序の推奨
 1. project-basics.md (プロジェクト開始時)
 2. coding-standards.md (開発開始時)
-3. architecture-guide.md (設計フェーズ)
+3. deployment-procedures.md (デプロイの準備)
 4. 技術別・役割別ファイル (必要に応じて)
 ```
 
@@ -158,7 +160,7 @@ find .kiro/steering/ -name "*.md" -exec sed -i "s/\[TECH_STACK\]/$TECH_STACK/g" 
 ```markdown
 # 見直しスケジュール
 - 月次: コーディング規約の実効性確認
-- 四半期: アーキテクチャガイドの更新
+- 四半期: 手順書の更新
 - 半年: プロジェクト基本方針の見直し
 ```
 
@@ -190,23 +192,17 @@ head -5 .kiro/steering/project-basics.md
 
 #### 2. 設定が競合する
 
-**解決方法:**
-```markdown
-# 優先順位の明記
----
-inclusion: always
-priority: high
----
-```
+Steeringに優先度を指定する項目はありません。
+
+- 矛盾する指示を1つのファイルにまとめるか、`fileMatch`で適用先を分けます。
+- グローバル（`~/.kiro/steering/`）とワークスペース（`.kiro/steering/`）が矛盾する場合は、ワークスペースが優先されます。
 
 #### 3. 外部ファイル参照が機能しない
 
 **確認事項:**
 ```bash
-# 参照先ファイルの存在確認
+# ワークスペースのルートで、参照先ファイルの存在を確認
 ls -la docs/api-spec.yaml
-
-# パスの確認（相対パス）
 ```
 
 ## 📈 効果測定
@@ -232,13 +228,6 @@ ls -la docs/api-spec.yaml
 4. 効果測定
 5. フィードバック収集
 ```
-
-## 🔄 更新履歴
-
-- v1.0.0: 基本テンプレート作成
-- v1.1.0: 技術別テンプレート追加
-- v1.2.0: 役割別テンプレート追加
-- v1.3.0: フェーズ別テンプレート追加
 
 ---
 

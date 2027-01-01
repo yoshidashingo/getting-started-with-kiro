@@ -1,9 +1,10 @@
-# デプロイメントパイプライン - AWS ECSへの自動デプロイ
+# AWS ECSへの手動デプロイの構成例
+# このディレクトリにはソースコード、Dockerfile、インフラ定義がないため、そのままでは動きません。
+# 実行するとAWSの料金が発生します。GitHub Environmentsに承認者と環境別のsecretsを設定してから使います。
+# environmentを指定したジョブは、承認が必要な環境ではジョブごとに承認を待ちます。
 name: Deploy to AWS
 
 on:
-  push:
-    branches: [ main ]
   workflow_dispatch:
     inputs:
       environment:
@@ -15,6 +16,15 @@ on:
         - staging
         - production
 
+permissions:
+  contents: read
+  actions: read
+  id-token: write # OIDCでAWSのロールを引き受けるために使う
+
+concurrency:
+  group: deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
 env:
   AWS_REGION: ap-northeast-1
   ECR_REPOSITORY_BACKEND: task-app-backend
@@ -22,98 +32,93 @@ env:
   ECS_SERVICE_BACKEND: task-app-backend-service
   ECS_SERVICE_FRONTEND: task-app-frontend-service
   ECS_CLUSTER: task-app-cluster
+  IMAGE_TAG: ${{ inputs.environment }}-${{ github.sha }}
 
 jobs:
-  # 環境設定
-  setup:
-    name: Setup Environment
+  # 同じコミットでCIが成功しているか確認
+  verify-ci:
+    name: Verify CI Result
     runs-on: ubuntu-latest
-    outputs:
-      environment: ${{ steps.env.outputs.environment }}
-      
+
     steps:
-    - name: Determine environment
-      id: env
+    - name: Require a successful CI run for this commit
+      env:
+        GH_TOKEN: ${{ github.token }}
       run: |
-        if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-          echo "environment=${{ github.event.inputs.environment }}" >> $GITHUB_OUTPUT
-        elif [ "${{ github.ref }}" = "refs/heads/main" ]; then
-          echo "environment=production" >> $GITHUB_OUTPUT
-        else
-          echo "environment=staging" >> $GITHUB_OUTPUT
+        count=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml \
+          --commit "$GITHUB_SHA" --status success --json databaseId --jq length)
+        if [ "$count" -eq 0 ]; then
+          echo "::error::このコミットで成功したCIがありません"
+          exit 1
         fi
 
   # Docker イメージのビルドとプッシュ
   build-and-push:
     name: Build and Push Images
     runs-on: ubuntu-latest
-    needs: setup
-    
+    needs: verify-ci
+    environment: ${{ inputs.environment }}
+
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
-    
+      uses: actions/checkout@v7
+
     - name: Configure AWS credentials
-      uses: aws-actions/configure-aws-credentials@v4
+      uses: aws-actions/configure-aws-credentials@v6
       with:
-        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
         aws-region: ${{ env.AWS_REGION }}
-    
+
     - name: Login to Amazon ECR
       id: login-ecr
       uses: aws-actions/amazon-ecr-login@v2
-    
+
     - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v3
-    
+      uses: docker/setup-buildx-action@v4
+
     - name: Build and push backend image
-      uses: docker/build-push-action@v5
+      uses: docker/build-push-action@v7
       with:
         context: ./backend
         file: ./docker/backend.Dockerfile
         push: true
-        tags: |
-          ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY_BACKEND }}:latest
-          ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY_BACKEND }}:${{ github.sha }}
+        tags: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY_BACKEND }}:${{ env.IMAGE_TAG }}
         cache-from: type=gha
         cache-to: type=gha,mode=max
-    
+
     - name: Build and push frontend image
-      uses: docker/build-push-action@v5
+      uses: docker/build-push-action@v7
       with:
         context: ./frontend
         file: ./docker/frontend.Dockerfile
         push: true
-        tags: |
-          ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY_FRONTEND }}:latest
-          ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY_FRONTEND }}:${{ github.sha }}
+        tags: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY_FRONTEND }}:${{ env.IMAGE_TAG }}
         cache-from: type=gha
         cache-to: type=gha,mode=max
         build-args: |
-          VITE_API_URL=${{ secrets.API_URL }}
-          VITE_WS_URL=${{ secrets.WS_URL }}
+          VITE_API_URL=${{ vars.API_URL }}
+          VITE_WS_URL=${{ vars.WS_URL }}
 
   # データベースマイグレーション
+  # イメージを戻してもスキーマは戻らないため、古いアプリでも動く変更だけを適用する
   migrate-database:
     name: Database Migration
     runs-on: ubuntu-latest
-    needs: [setup, build-and-push]
-    environment: ${{ needs.setup.outputs.environment }}
-    
+    needs: build-and-push
+    environment: ${{ inputs.environment }}
+
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
-    
+      uses: actions/checkout@v7
+
     - name: Setup Node.js
-      uses: actions/setup-node@v4
+      uses: actions/setup-node@v7
       with:
-        node-version: '18'
-        cache: 'npm'
-    
+        node-version: '24'
+
     - name: Install dependencies
       run: cd backend && npm ci
-    
+
     - name: Run database migrations
       run: cd backend && npx prisma migrate deploy
       env:
@@ -123,193 +128,162 @@ jobs:
   deploy-backend:
     name: Deploy Backend to ECS
     runs-on: ubuntu-latest
-    needs: [setup, build-and-push, migrate-database]
-    environment: ${{ needs.setup.outputs.environment }}
-    
+    needs: migrate-database
+    environment: ${{ inputs.environment }}
+
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-    
     - name: Configure AWS credentials
-      uses: aws-actions/configure-aws-credentials@v4
+      uses: aws-actions/configure-aws-credentials@v6
       with:
-        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
         aws-region: ${{ env.AWS_REGION }}
-    
+
     - name: Login to Amazon ECR
       id: login-ecr
       uses: aws-actions/amazon-ecr-login@v2
-    
+
+    - name: Record the current task definition for rollback
+      env:
+        CLUSTER: ${{ env.ECS_CLUSTER }}-${{ inputs.environment }}
+        SERVICE: ${{ env.ECS_SERVICE_BACKEND }}-${{ inputs.environment }}
+      run: |
+        current=$(aws ecs describe-services --cluster "$CLUSTER" --services "$SERVICE" \
+          --query 'services[0].taskDefinition' --output text)
+        {
+          echo "### Backendを直前の版に戻すコマンド"
+          echo '```bash'
+          echo "aws ecs update-service --cluster $CLUSTER --service $SERVICE --task-definition $current"
+          echo '```'
+        } >> "$GITHUB_STEP_SUMMARY"
+
     - name: Download task definition
       run: |
         aws ecs describe-task-definition \
-          --task-definition task-app-backend-${{ needs.setup.outputs.environment }} \
-          --query taskDefinition > task-definition-backend.json
-    
-    - name: Fill in the new image ID in the Amazon ECS task definition
-      id: task-def-backend
+          --task-definition task-app-backend-${{ inputs.environment }} \
+          --query taskDefinition > task-definition.json
+
+    - name: Set the new image in the task definition
+      id: task-def
       uses: aws-actions/amazon-ecs-render-task-definition@v1
       with:
-        task-definition: task-definition-backend.json
+        task-definition: task-definition.json
         container-name: backend
-        image: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY_BACKEND }}:${{ github.sha }}
-    
+        image: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY_BACKEND }}:${{ env.IMAGE_TAG }}
+
     - name: Deploy Amazon ECS task definition
-      uses: aws-actions/amazon-ecs-deploy-task-definition@v1
+      uses: aws-actions/amazon-ecs-deploy-task-definition@v2
       with:
-        task-definition: ${{ steps.task-def-backend.outputs.task-definition }}
-        service: ${{ env.ECS_SERVICE_BACKEND }}-${{ needs.setup.outputs.environment }}
-        cluster: ${{ env.ECS_CLUSTER }}-${{ needs.setup.outputs.environment }}
+        task-definition: ${{ steps.task-def.outputs.task-definition }}
+        service: ${{ env.ECS_SERVICE_BACKEND }}-${{ inputs.environment }}
+        cluster: ${{ env.ECS_CLUSTER }}-${{ inputs.environment }}
         wait-for-service-stability: true
 
   deploy-frontend:
     name: Deploy Frontend to ECS
     runs-on: ubuntu-latest
-    needs: [setup, build-and-push, deploy-backend]
-    environment: ${{ needs.setup.outputs.environment }}
-    
+    needs: deploy-backend
+    environment: ${{ inputs.environment }}
+
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-    
     - name: Configure AWS credentials
-      uses: aws-actions/configure-aws-credentials@v4
+      uses: aws-actions/configure-aws-credentials@v6
       with:
-        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
         aws-region: ${{ env.AWS_REGION }}
-    
+
     - name: Login to Amazon ECR
       id: login-ecr
       uses: aws-actions/amazon-ecr-login@v2
-    
+
+    - name: Record the current task definition for rollback
+      env:
+        CLUSTER: ${{ env.ECS_CLUSTER }}-${{ inputs.environment }}
+        SERVICE: ${{ env.ECS_SERVICE_FRONTEND }}-${{ inputs.environment }}
+      run: |
+        current=$(aws ecs describe-services --cluster "$CLUSTER" --services "$SERVICE" \
+          --query 'services[0].taskDefinition' --output text)
+        {
+          echo "### Frontendを直前の版に戻すコマンド"
+          echo '```bash'
+          echo "aws ecs update-service --cluster $CLUSTER --service $SERVICE --task-definition $current"
+          echo '```'
+        } >> "$GITHUB_STEP_SUMMARY"
+
     - name: Download task definition
       run: |
         aws ecs describe-task-definition \
-          --task-definition task-app-frontend-${{ needs.setup.outputs.environment }} \
-          --query taskDefinition > task-definition-frontend.json
-    
-    - name: Fill in the new image ID in the Amazon ECS task definition
-      id: task-def-frontend
+          --task-definition task-app-frontend-${{ inputs.environment }} \
+          --query taskDefinition > task-definition.json
+
+    - name: Set the new image in the task definition
+      id: task-def
       uses: aws-actions/amazon-ecs-render-task-definition@v1
       with:
-        task-definition: task-definition-frontend.json
+        task-definition: task-definition.json
         container-name: frontend
-        image: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY_FRONTEND }}:${{ github.sha }}
-    
+        image: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY_FRONTEND }}:${{ env.IMAGE_TAG }}
+
     - name: Deploy Amazon ECS task definition
-      uses: aws-actions/amazon-ecs-deploy-task-definition@v1
+      uses: aws-actions/amazon-ecs-deploy-task-definition@v2
       with:
-        task-definition: ${{ steps.task-def-frontend.outputs.task-definition }}
-        service: ${{ env.ECS_SERVICE_FRONTEND }}-${{ needs.setup.outputs.environment }}
-        cluster: ${{ env.ECS_CLUSTER }}-${{ needs.setup.outputs.environment }}
+        task-definition: ${{ steps.task-def.outputs.task-definition }}
+        service: ${{ env.ECS_SERVICE_FRONTEND }}-${{ inputs.environment }}
+        cluster: ${{ env.ECS_CLUSTER }}-${{ inputs.environment }}
         wait-for-service-stability: true
 
   # デプロイ後のヘルスチェック
   health-check:
     name: Health Check
     runs-on: ubuntu-latest
-    needs: [setup, deploy-backend, deploy-frontend]
-    
+    needs: [deploy-backend, deploy-frontend]
+    environment: ${{ inputs.environment }}
+
     steps:
-    - name: Wait for deployment
-      run: sleep 60
-    
-    - name: Health check - Backend
+    - name: Check backend and frontend
+      env:
+        API_URL: ${{ vars.API_URL }}
+        FRONTEND_URL: ${{ vars.FRONTEND_URL }}
       run: |
-        for i in {1..10}; do
-          if curl -f ${{ secrets.API_URL }}/health; then
-            echo "Backend health check passed"
-            break
-          fi
-          echo "Attempt $i failed, retrying in 30 seconds..."
-          sleep 30
+        # 10回再試行しても応答しなければ、このステップは失敗する
+        for url in "$API_URL/health" "$FRONTEND_URL"; do
+          curl --fail --silent --show-error --output /dev/null \
+            --retry 10 --retry-delay 30 --retry-all-errors "$url"
         done
-    
-    - name: Health check - Frontend
-      run: |
-        for i in {1..10}; do
-          if curl -f ${{ secrets.FRONTEND_URL }}; then
-            echo "Frontend health check passed"
-            break
-          fi
-          echo "Attempt $i failed, retrying in 30 seconds..."
-          sleep 30
-        done
-    
-    - name: Run smoke tests
-      run: |
-        # 基本的なAPIエンドポイントのテスト
-        curl -f ${{ secrets.API_URL }}/api/health
-        curl -f ${{ secrets.API_URL }}/api/auth/status
 
   # CloudFrontキャッシュの無効化
   invalidate-cache:
     name: Invalidate CloudFront Cache
     runs-on: ubuntu-latest
-    needs: [setup, health-check]
-    if: needs.setup.outputs.environment == 'production'
-    
+    needs: health-check
+    if: inputs.environment == 'production'
+    environment: ${{ inputs.environment }}
+
     steps:
     - name: Configure AWS credentials
-      uses: aws-actions/configure-aws-credentials@v4
+      uses: aws-actions/configure-aws-credentials@v6
       with:
-        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
         aws-region: ${{ env.AWS_REGION }}
-    
+
     - name: Invalidate CloudFront distribution
       run: |
         aws cloudfront create-invalidation \
-          --distribution-id ${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }} \
+          --distribution-id ${{ vars.CLOUDFRONT_DISTRIBUTION_ID }} \
           --paths "/*"
 
-  # 通知とロールバック準備
-  notify-and-prepare-rollback:
-    name: Notify and Prepare Rollback
+  # 通知
+  notify:
+    name: Notify Result
     runs-on: ubuntu-latest
-    needs: [setup, health-check]
+    needs: [verify-ci, build-and-push, migrate-database, deploy-backend, deploy-frontend, health-check]
     if: always()
-    
+
     steps:
-    - name: Notify Slack on success
-      if: success()
-      uses: 8398a7/action-slack@v3
-      with:
-        status: success
-        text: |
-          🚀 Deployment to ${{ needs.setup.outputs.environment }} completed successfully!
-          
-          Environment: ${{ needs.setup.outputs.environment }}
-          Commit: ${{ github.sha }}
-          Author: ${{ github.actor }}
-          
-          Frontend: ${{ secrets.FRONTEND_URL }}
-          API: ${{ secrets.API_URL }}
+    - name: Notify Slack
       env:
         SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
-    
-    - name: Notify Slack on failure
-      if: failure()
-      uses: 8398a7/action-slack@v3
-      with:
-        status: failure
-        text: |
-          ❌ Deployment to ${{ needs.setup.outputs.environment }} failed!
-          
-          Environment: ${{ needs.setup.outputs.environment }}
-          Commit: ${{ github.sha }}
-          Author: ${{ github.actor }}
-          
-          Please check the logs and consider rollback if necessary.
-      env:
-        SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
-    
-    - name: Prepare rollback information
-      if: failure()
+        RESULT: ${{ contains(needs.*.result, 'failure') && '失敗' || contains(needs.*.result, 'cancelled') && '中断' || '成功' }}
+        TARGET: ${{ inputs.environment }}
       run: |
-        echo "Previous stable version information for rollback:"
-        echo "Backend image: ${{ env.ECR_REPOSITORY_BACKEND }}:stable"
-        echo "Frontend image: ${{ env.ECR_REPOSITORY_FRONTEND }}:stable"
-        echo "Use these images to rollback if necessary"
+        curl --fail --silent --show-error -H 'Content-Type: application/json' \
+          --data "{\"text\": \"$TARGET へのデプロイ: $RESULT ($GITHUB_SHA)\"}" "$SLACK_WEBHOOK_URL"

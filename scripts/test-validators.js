@@ -22,7 +22,10 @@ async function checkCodeSamples() {
             ['typescript excerpt', 'const item: = createItem();', /構文エラー:[\s\S]*TS1110/],
             ['json', '{"value": 1}', null],
             ['json', '{"value": }', /JSON構文エラー/],
-            ['json excerpt', '{"value": 1 // 補足\n}', null]
+            ['json excerpt', '{"value": 1 // 補足\n}', null],
+            ['yaml', 'steps:\n   - run: npm test', null],
+            ['yaml', 'on: push\non: pull_request', /YAML構文エラー.*unique/],
+            ['yaml', 'on: [push', /YAML構文エラー/]
         ];
         for (const [info, code, expected] of examples) {
             const [block] = tester.extractCodeBlocks(`\`\`\`${info}\n${code}\n\`\`\``);
@@ -34,7 +37,7 @@ async function checkCodeSamples() {
                 assert.equal(tester.results.errors.length, previous);
             }
         }
-        assert.equal(tester.results.passed, 3);
+        assert.equal(tester.results.passed, 4);
         assert.equal(tester.results.skipped, 1);
 
         const beforeShell = tester.results.errors.length;
@@ -42,6 +45,17 @@ async function checkCodeSamples() {
         assert.equal(tester.results.errors.length, beforeShell);
         tester.testShellScript('echo test && format C:', 'fixture.md:9');
         assert.match(tester.results.errors[beforeShell].message, /危険なコマンド.*format/);
+
+        const project = path.join(tester.tempDir, 'project');
+        fs.mkdirSync(path.join(project, 'node_modules'), { recursive: true });
+        const packagePath = path.join(project, 'package.json');
+        fs.writeFileSync(packagePath, '{"scripts": {"build": "tsc", "test": "npm run build"}}');
+        const beforeProject = tester.results.errors.length;
+        await tester.testNodeProject(project);
+        assert.equal(tester.results.errors.length, beforeProject);
+        fs.writeFileSync(packagePath, '{"scripts": {"test": "npm run build"}}');
+        await tester.testNodeProject(project);
+        assert.match(tester.results.errors[beforeProject].message, /build がありません/);
 
         const load = Module._load;
         Module._load = function (name, ...args) {
@@ -119,6 +133,10 @@ function checkProcedures(tempDir) {
     });
     const complete = validate();
     assert.equal(complete.status, 0, complete.stdout + complete.stderr);
+    const dependency = path.join(tempDir, 'examples', 'node_modules', 'dependency');
+    fs.mkdirSync(dependency, { recursive: true });
+    fs.writeFileSync(path.join(dependency, 'README.md'), '# 依存パッケージ');
+    assert.doesNotMatch(validate().stdout, /node_modules/);
     fs.unlinkSync(path.join(tempDir, 'examples', 'tetris-backup', 'script.js'));
     const missing = validate();
     assert.equal(missing.status, 1, missing.stdout + missing.stderr);

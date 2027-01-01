@@ -1,12 +1,12 @@
 # Git連携とPRワークフローガイド
 
-現代のソフトウェア開発では、Gitを使ったバージョン管理とプルリクエスト（PR）による協働開発が不可欠です。このセクションでは、Kiroと連携した効率的なGitワークフロー、AIを活用したPRレビュー、そしてPlaywright MCPを使ったE2Eテストの実装について学習します。
+現代のソフトウェア開発では、Gitを使ったバージョン管理とプルリクエスト（PR）による協働開発が不可欠です。このセクションでは、Kiroと連携した効率的なGitワークフロー、AIを活用したPRレビュー、そしてPlaywrightを使ったE2Eテストの実装について学習します。
 
 ## 学習目標
 
 - 効率的なGitワークフローを構築し実践できるようになる
 - AIを活用したPRレビューの手法を習得する
-- Playwright MCPを使ったE2Eテストの実装方法を学ぶ
+- Playwright MCPとPlaywright Testの使い分けを学ぶ
 - チーム開発での品質管理プロセスを身につける
 
 ## Gitワークフローの全体像
@@ -123,7 +123,7 @@ Closes #123
 1. .gitignoreの設定
 2. ステージングのベストプラクティス
 3. 便利なGitコマンド
-4. VS Code拡張機能の活用
+4. Kiro IDEのソース管理画面の活用
 ```
 
 ### 1.3 コミット前チェック
@@ -313,14 +313,24 @@ GitHub Actions設定：
 実際のコメント例も含めてください。
 ```
 
-## ステップ4: Playwright MCPでのE2Eテスト
+## ステップ4: PlaywrightでのE2Eテスト
+
+名前が似た2つのツールを使い分けます。
+
+| ツール | 使う場面 |
+|---|---|
+| Playwright MCP | Kiroがブラウザを操作して、画面の構造や動作を調べる |
+| Playwright Test | 書いたテストコードを、手元やCIで繰り返し実行する |
+
+CIで実行するのはPlaywright Testです。Playwright MCPは、テストを書く前の調査に使います。
 
 ### 4.1 E2Eテスト戦略
 
 包括的なE2Eテスト設計：
 
 ```
-Playwright MCPを使ってE2Eテストを実装したいです。
+Playwright MCPで画面の動作を調べ、
+Playwright TestのE2Eテストを実装したいです。
 
 テスト対象：
 - ユーザー認証フロー
@@ -344,7 +354,7 @@ Playwright MCPを使ってE2Eテストを実装したいです。
 PR作成時の自動E2Eテスト：
 
 ```
-PR作成時にPlaywright MCPでE2Eテストを自動実行する設定を作成してください。
+PR作成時にPlaywright TestのE2Eテストを自動実行する設定を作成してください。
 
 実行条件：
 - PR作成時
@@ -372,7 +382,7 @@ GitHub Actions設定を含めてください。
 UI変更の自動検出：
 
 ```
-Playwright MCPを使って視覚回帰テストを実装してください。
+Playwright TestのtoHaveScreenshotを使って視覚回帰テストを実装してください。
 
 テスト対象：
 - 主要画面のスクリーンショット
@@ -399,7 +409,13 @@ Playwright MCPを使って視覚回帰テストを実装してください。
 
 ### 5.1 GitHub Actions ワークフロー
 
-包括的なCI/CDパイプライン：
+PRの内容を自動で検査するワークフローの例です。次の準備が済んだプロジェクトを前提にしています。
+
+- `package-lock.json`があり、`lint`、`type-check`、`test:unit`、`db:migrate:test`、`db:seed:test`、`test:e2e`の各スクリプトを`package.json`に定義している
+- テスト用のデータベースを起動する`docker-compose.test.yml`があり、`healthcheck`を設定している
+- Playwright Testの設定で、アプリの起動とHTMLレポートの出力を指定している
+
+CodeQLは公開リポジトリでは無料で使えます。非公開リポジトリでは、契約の内容によって使えないことがあります。その場合は、CodeQLの2つのステップを削除してください。
 
 ```yaml
 # .github/workflows/pr-workflow.yml
@@ -407,20 +423,21 @@ name: PR Workflow
 
 on:
   pull_request:
-    branches: [ main, develop ]
-  pull_request_review:
-    types: [ submitted ]
+    branches: [ main ]
+
+permissions:
+  contents: read
 
 jobs:
   code-quality:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v7
     
     - name: Setup Node.js
-      uses: actions/setup-node@v3
+      uses: actions/setup-node@v7
       with:
-        node-version: '18'
+        node-version: '24'
         cache: 'npm'
     
     - name: Install dependencies
@@ -436,68 +453,73 @@ jobs:
       run: npm run test:unit -- --coverage
     
     - name: Upload coverage
-      uses: codecov/codecov-action@v3
+      uses: actions/upload-artifact@v7
+      with:
+        name: coverage
+        path: coverage/
 
   security-scan:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v7
     
     - name: Run security audit
       run: npm audit --audit-level high
     
+    - name: Initialize CodeQL
+      uses: github/codeql-action/init@v4
+      with:
+        languages: javascript-typescript
+    
     - name: Run CodeQL analysis
-      uses: github/codeql-action/analyze@v2
+      uses: github/codeql-action/analyze@v4
 
   e2e-tests:
     runs-on: ubuntu-latest
     needs: [code-quality]
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v7
+    
+    - name: Setup Node.js
+      uses: actions/setup-node@v7
+      with:
+        node-version: '24'
+        cache: 'npm'
+    
+    - name: Install dependencies and browser
+      run: |
+        npm ci
+        npx playwright install --with-deps chromium
     
     - name: Setup test environment
       run: |
-        docker-compose -f docker-compose.test.yml up -d
+        docker compose -f docker-compose.test.yml up -d --wait
         npm run db:migrate:test
         npm run db:seed:test
     
-    - name: Run E2E tests with Playwright MCP
+    - name: Run E2E tests
       run: npm run test:e2e
-      env:
-        PLAYWRIGHT_MCP_ENABLED: true
     
     - name: Upload test results
-      uses: actions/upload-artifact@v3
+      uses: actions/upload-artifact@v7
       if: failure()
       with:
         name: playwright-report
         path: playwright-report/
-
-  ai-review:
-    runs-on: ubuntu-latest
-    if: github.event.action == 'opened' || github.event.action == 'synchronize'
-    steps:
-    - uses: actions/checkout@v3
-      with:
-        fetch-depth: 0
-    
-    - name: AI Code Review
-      uses: ./actions/ai-review
-      with:
-        github-token: ${{ secrets.GITHUB_TOKEN }}
-        openai-api-key: ${{ secrets.OPENAI_API_KEY }}
-
-  auto-merge:
-    runs-on: ubuntu-latest
-    needs: [code-quality, security-scan, e2e-tests]
-    if: github.event.review.state == 'approved'
-    steps:
-    - name: Auto merge
-      uses: pascalgn/merge-action@v0.15.6
-      with:
-        github_token: ${{ secrets.GITHUB_TOKEN }}
-        merge_method: squash
 ```
+
+#### 承認後に自動でマージする
+
+GitHubの標準機能を使います。リポジトリの設定で「Allow auto-merge」を有効にし、`main`のルールで、レビューの承認と上の3つのジョブの成功を必須にします。その後、PRのブランチで次のコマンドを実行すると、条件がそろった時点でマージされます。
+
+```bash
+gh pr merge --auto --squash
+```
+
+必須の条件を設定していないと、すぐにマージされることがあります。先にルールを設定してください。
 
 ### 5.2 品質ゲートの設定
 
@@ -514,7 +536,7 @@ jobs:
 - E2Eテスト: 全て成功
 
 ゲート設定：
-- GitHub branch protection rules
+- GitHubのルールセット（またはブランチ保護ルール）
 - 必須チェックの設定
 - レビュー必須の設定
 - 自動マージの条件
@@ -530,8 +552,8 @@ jobs:
 PR マージ後の自動デプロイメント戦略を設計してください。
 
 デプロイ環境：
-- Staging: 全PRマージ後
-- Production: mainブランチマージ後
+- Staging: mainブランチへのマージ後に自動
+- Production: ステージングの確認と承認の後
 
 デプロイ手順：
 1. ビルドとテスト
@@ -651,8 +673,8 @@ PR マージ後の自動デプロイメント戦略を設計してください�
 [フィルタ機能のスクリーンショット]
 
 ## パフォーマンス影響
-- データベースクエリの最適化により、応答時間20%改善
-- フロントエンドでのメモ化により、再レンダリング50%削減
+<!-- 測定した条件と、変更前後の値を書く。測定していない場合は「未測定」と書く -->
+- 一覧APIの応答時間: 変更前 [値] → 変更後 [値]（タスク1,000件、ローカル環境）
 
 Closes #456
 ```
@@ -744,16 +766,22 @@ git push origin feature/task-filtering
 **原因**: テストの不安定性、環境の問題
 
 **解決方法**:
+まず、ログから失敗した原因を特定します。手元で同じコマンドを実行し、コードの誤りか、タイミングに依存するテストかを切り分けます。
+
+ネットワークなど、一時的な問題だと分かっている処理だけを再試行します。すべて失敗した場合は、必ずジョブを失敗させます。
+
 ```yaml
-# より安定したテスト実行
-- name: Run tests with retry
+- name: Install dependencies with retry
   run: |
-    for i in {1..3}; do
-      npm run test && break
-      echo "Test failed, retrying..."
+    for i in 1 2 3; do
+      npm ci && exit 0
+      echo "Attempt $i failed"
       sleep 10
     done
+    exit 1
 ```
+
+テストを再試行で成功させると、本物の不具合を見逃すことがあります。不安定なテストは原因を直してください。
 
 #### 問題3: レビューの遅延
 
@@ -815,18 +843,9 @@ Git連携とPRワークフローの最適化により：
 
 - [ ] Git連携とPRワークフローを習得している
 - [ ] AIによるPRレビューの活用ができる
-- [ ] Playwright MCPでのE2Eテスト実装ができる
+- [ ] PlaywrightでのE2Eテスト実装ができる
 - [ ] 継続的インテグレーションの仕組みを理解している
 - [ ] チーム開発の基礎を身につけている
-
----
-
-<div align="center">
-
-| [← 💻 実装・テスト](implementation-testing.md) | [🏠 目次](../../README.md) | [🤝 チーム開発セットアップ →](../chapter3/team-development-setup.md) |
-|:---:|:---:|:---:|
-
-</div>
 
 ---
 
@@ -834,3 +853,19 @@ Git連携とPRワークフローの最適化により：
 - [🎭 Playwright MCP設定](../chapter1/playwright-mcp-testing.md)
 - [📁 CI/CDテンプレート](../../templates/cicd/)
 - [🛠️ トラブルシューティング](../troubleshooting/common-issues.md)
+
+<!-- footer:start 自動生成。変更は scripts/update-footers.js -->
+
+---
+
+- **第2章** 7 / 7 ■■■■■■■
+- **全体** 10 / 13 ■■■■■■■■■■□□□
+- **読む時間の目安** 約6分（演習を除く）
+
+| 前のページ | 目次 | 次のページ |
+|:---|:---:|---:|
+| [← 実装とテスト](implementation-testing.md) | [🏠 目次](../../README.md) | [チーム開発セットアップ →](../chapter3/team-development-setup.md) |
+
+[↑ このページの先頭へ戻る](#git連携とprワークフローガイド)
+
+<!-- footer:end -->

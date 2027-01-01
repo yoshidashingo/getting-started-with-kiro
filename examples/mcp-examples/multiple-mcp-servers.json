@@ -2,7 +2,9 @@
   "mcpServers": {
     "aws-docs": {
       "command": "uvx",
-      "args": ["awslabs.aws-documentation-mcp-server@latest"],
+      "args": [
+        "awslabs.aws-documentation-mcp-server@latest"
+      ],
       "env": {
         "FASTMCP_LOG_LEVEL": "ERROR",
         "AWS_DOCUMENTATION_PARTITION": "aws"
@@ -14,26 +16,21 @@
       ]
     },
     "playwright": {
-      "command": "uvx",
-      "args": ["mcp-server-playwright@latest"],
-      "env": {
-        "FASTMCP_LOG_LEVEL": "ERROR"
-      },
+      "command": "npx",
+      "args": [
+        "-y",
+        "@playwright/mcp@latest"
+      ],
       "disabled": false,
       "autoApprove": []
     },
     "github": {
-      "command": "uvx",
-      "args": ["mcp-server-github@latest"],
-      "env": {
-        "GITHUB_TOKEN": "${GITHUB_TOKEN}",
-        "FASTMCP_LOG_LEVEL": "ERROR"
+      "url": "https://api.githubcopilot.com/mcp/readonly",
+      "headers": {
+        "Authorization": "Bearer ${GITHUB_PERSONAL_ACCESS_TOKEN}"
       },
       "disabled": false,
-      "autoApprove": [
-        "search_repositories",
-        "get_file_contents"
-      ]
+      "autoApprove": []
     }
   }
 }

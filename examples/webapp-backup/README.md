@@ -1,44 +1,28 @@
-# タスク管理Webアプリケーション - Kiroチュートリアル用サンプル
+# タスク管理Webアプリケーション - 設計と設定の参考資料
 
-このディレクトリには、第2章「本格的なアプリを作ろう」で使用する実践的なタスク管理Webアプリケーションが含まれています。
+第2章「本格的なアプリを作ろう」で設計するタスク管理アプリの、構成と設定の例です。
 
-## 概要
+> ⚠️ **このディレクトリだけではアプリを起動できません。** アプリのソースコード、Dockerfile、ロックファイルは含まれていません。第2章で自分のアプリを作るときに、構成や設定を見比べるために使ってください。
 
-このタスク管理アプリは、以下の学習目的で作成されました：
+## 含まれているファイル
 
-- 本格的なWebアプリケーション開発の体験
-- フロントエンドとバックエンドの連携
-- データベース設計と実装
-- AWS連携の実践
-- CI/CDパイプラインの構築
-- チーム開発プロセスの理解
+| ファイル | 内容 |
+|---|---|
+| [package.json](package.json) | frontendとbackendをまとめて操作するnpm scriptsの例 |
+| [frontend/package.json](frontend/package.json) | フロントエンドの依存パッケージとscriptsの例 |
+| [backend/package.json](backend/package.json) | バックエンドの依存パッケージとscriptsの例 |
+| [docker-compose.yml](docker-compose.yml) | 開発用のPostgreSQL、Redis、アプリの構成例 |
+| [ci.yml](.github/workflows/ci.yml) | テスト、静的解析、イメージのビルドを行うCIの例 |
+| [deploy.yml](.github/workflows/deploy.yml) | AWS ECSへ手動でデプロイするワークフローの例 |
 
-## 機能
+`.github/workflows/`はこのディレクトリの中にあるため、このリポジトリのGitHub Actionsでは実行されません。
 
-### 認証機能
-- ✅ ユーザー登録・ログイン
-- ✅ JWT認証
-- ✅ パスワードリセット
-- ✅ プロフィール管理
+## 想定する機能
 
-### タスク管理機能
-- ✅ タスクの作成・編集・削除
-- ✅ ステータス管理（未着手、進行中、完了）
-- ✅ 優先度設定
-- ✅ 期限設定
-- ✅ 担当者割り当て
-- ✅ コメント機能
-
-### プロジェクト管理機能
-- ✅ プロジェクト作成・管理
-- ✅ チームメンバー管理
-- ✅ 権限管理（Admin、Manager、Member）
-- ✅ プロジェクトダッシュボード
-
-### リアルタイム機能
-- ✅ リアルタイム更新（Socket.io）
-- ✅ 通知システム
-- ✅ オンライン状態表示
+- 認証: ユーザー登録、ログイン、JWT認証
+- タスク管理: 作成、編集、削除、ステータス、優先度、期限、担当者
+- プロジェクト管理: メンバーと権限（Admin、Manager、Member）
+- リアルタイム更新: Socket.ioによる通知
 
 ## 技術スタック
 
@@ -47,7 +31,7 @@
 - **TypeScript** - 型安全性
 - **Vite** - ビルドツール
 - **Tailwind CSS** - スタイリング
-- **React Query** - サーバー状態管理
+- **TanStack Query v5** - サーバー状態管理
 - **React Hook Form** - フォーム管理
 - **Socket.io Client** - リアルタイム通信
 
@@ -69,196 +53,44 @@
 - **AWS CloudFront** - CDN
 - **GitHub Actions** - CI/CD
 
-## プロジェクト構造
+## 想定するディレクトリ構造
+
+自分のアプリを作るときの配置例です。`（作成する）`と書いたものはここには含まれていません。
 
 ```
 webapp/
-├── frontend/                 # React フロントエンド
-│   ├── src/
-│   │   ├── components/      # UIコンポーネント
-│   │   ├── pages/          # ページコンポーネント
-│   │   ├── hooks/          # カスタムフック
-│   │   ├── services/       # API サービス
-│   │   ├── types/          # TypeScript型定義
-│   │   ├── utils/          # ユーティリティ
-│   │   └── stores/         # 状態管理
-│   ├── public/             # 静的ファイル
+├── frontend/
+│   ├── src/                 # Reactアプリ（作成する）
 │   ├── package.json
-│   ├── vite.config.ts
-│   └── tailwind.config.js
-├── backend/                 # Node.js バックエンド
-│   ├── src/
-│   │   ├── controllers/    # コントローラー
-│   │   ├── services/       # ビジネスロジック
-│   │   ├── models/         # データモデル
-│   │   ├── middleware/     # ミドルウェア
-│   │   ├── routes/         # ルート定義
-│   │   ├── utils/          # ユーティリティ
-│   │   └── types/          # TypeScript型定義
-│   ├── prisma/             # Prismaスキーマ
-│   ├── tests/              # テストファイル
+│   └── vite.config.ts       # （作成する）
+├── backend/
+│   ├── src/                 # Express API（作成する）
+│   ├── prisma/              # スキーマとマイグレーション（作成する）
 │   ├── package.json
-│   └── tsconfig.json
-├── docker/                  # Docker設定
-│   ├── frontend.Dockerfile
-│   ├── backend.Dockerfile
-│   └── docker-compose.yml
-├── .github/                 # GitHub Actions
-│   └── workflows/
-│       ├── ci.yml
-│       └── deploy.yml
-├── infrastructure/          # AWS設定
-│   ├── terraform/          # Terraformファイル
-│   └── cloudformation/     # CloudFormationテンプレート
-└── docs/                   # ドキュメント
-    ├── api.md              # API仕様
-    ├── deployment.md       # デプロイ手順
-    └── development.md      # 開発環境構築
+│   └── tsconfig.json        # （作成する）
+├── docker/                  # Dockerfile（作成する）
+├── docker-compose.yml
+└── .github/workflows/
 ```
 
-## セットアップ手順
+## 自分のアプリに取り込む手順
 
-### 1. 前提条件
+1. 第2章に沿って、アプリのソースコードとPrismaスキーマを作ります。
+2. 必要な依存関係とscriptsだけを自分の`package.json`に移し、`npm install`で作られた`package-lock.json`をコミットします。CIの`npm ci`にはこのファイルが必要です。
+3. Dockerfileを作り、`docker-compose.yml`の`build`のパスと合わせます。
+4. `.env`に`POSTGRES_PASSWORD`と`JWT_SECRET`を設定します。`.env`は`.gitignore`に追加し、コミットしません。
+5. フロントエンドはポート3000を使う構成です。Viteの既定は5173なので、次のように設定します。
 
-以下がインストールされていることを確認してください：
-
-- Node.js 18以上
-- Docker & Docker Compose
-- PostgreSQL（ローカル開発用）
-- Git
-
-### 2. リポジトリのクローン
-
-```bash
-git clone <repository-url>
-cd webapp
+```ts excerpt
+// frontend/vite.config.ts
+export default defineConfig({
+  plugins: [react()],
+  server: { host: true, port: 3000 }, // コンテナの外から接続できるようにする
+});
 ```
 
-### 3. 環境変数の設定
-
-```bash
-# バックエンド用
-cp backend/.env.example backend/.env
-
-# フロントエンド用
-cp frontend/.env.example frontend/.env
-```
-
-### 4. データベースの起動
-
-```bash
-# Docker Composeでデータベース起動
-docker-compose up -d postgres
-```
-
-### 5. バックエンドのセットアップ
-
-```bash
-cd backend
-
-# 依存関係のインストール
-npm install
-
-# データベースマイグレーション
-npx prisma migrate dev
-
-# シードデータの投入
-npx prisma db seed
-
-# 開発サーバー起動
-npm run dev
-```
-
-### 6. フロントエンドのセットアップ
-
-```bash
-cd frontend
-
-# 依存関係のインストール
-npm install
-
-# 開発サーバー起動
-npm run dev
-```
-
-### 7. アプリケーションへのアクセス
-
-- フロントエンド: http://localhost:3000
-- バックエンドAPI: http://localhost:8000
-- API ドキュメント: http://localhost:8000/api-docs
-
-## 開発ワークフロー
-
-### 1. 機能開発
-
-```bash
-# 新しいブランチを作成
-git checkout -b feature/task-filtering
-
-# 開発作業...
-
-# テスト実行
-npm run test
-
-# コミット
-git add .
-git commit -m "feat: add task filtering functionality"
-
-# プッシュ
-git push origin feature/task-filtering
-```
-
-### 2. プルリクエスト
-
-1. GitHub上でプルリクエストを作成
-2. CI/CDパイプラインの実行を確認
-3. コードレビューを受ける
-4. 承認後にマージ
-
-### 3. デプロイ
-
-```bash
-# ステージング環境へのデプロイ（自動）
-git push origin develop
-
-# 本番環境へのデプロイ（自動）
-git push origin main
-```
-
-## テスト
-
-### バックエンドテスト
-
-```bash
-cd backend
-
-# 単体テスト
-npm run test:unit
-
-# 統合テスト
-npm run test:integration
-
-# E2Eテスト
-npm run test:e2e
-
-# カバレッジ
-npm run test:coverage
-```
-
-### フロントエンドテスト
-
-```bash
-cd frontend
-
-# 単体テスト
-npm run test
-
-# E2Eテスト（Playwright）
-npm run test:e2e
-
-# 視覚回帰テスト
-npm run test:visual
-```
+6. `docker compose config`で設定を検査してから、`docker compose up`で起動します。
+7. CIを使うときは、ワークフローをリポジトリ直下の`.github/workflows/`に置き、呼び出すscriptsがすべて動くことを手元で確かめます。
 
 ## API仕様
 
@@ -292,151 +124,24 @@ PUT    /api/projects/:id   # プロジェクト更新
 DELETE /api/projects/:id   # プロジェクト削除
 ```
 
-APIの変更時は [バックエンド](backend/) のルート定義と上の一覧を照合してください。
+## デプロイの構成例
 
-## デプロイメント
+ECS Fargate、RDS、CloudFront、ALBを使う構成を想定しています。
 
-### AWS環境
+[デプロイ用ワークフロー](.github/workflows/deploy.yml)は手動で起動する例です。実行するとAWSの料金が発生します。インフラの構築、GitHub Environmentsの承認設定、費用の確認が済むまで実行しないでください。データベースのマイグレーションは、アプリのイメージを戻しても元に戻りません。古いアプリでも動くスキーマ変更にするか、バックアップからの復旧手順を用意します。
 
-本アプリケーションは以下のAWSサービスを使用します：
+## 実装時に確認するセキュリティ項目
 
-- **ECS Fargate**: コンテナ実行環境
-- **RDS PostgreSQL**: データベース
-- **S3**: ファイルストレージ
-- **CloudFront**: CDN
-- **ALB**: ロードバランサー
-- **Route 53**: DNS
-- **ACM**: SSL証明書
+次の項目は実装済みではありません。自分のアプリで確認してください。
 
-### デプロイ手順
-
-[デプロイ用ワークフロー](.github/workflows/deploy.yml)の起動条件と対象環境を確認してください。上の構成は設計例です。インフラの構築、認証設定、費用の承認が済むまで実環境への反映は行いません。
-
-## 監視とログ
-
-### メトリクス監視
-
-- **CloudWatch**: システムメトリクス
-- **Application Insights**: アプリケーションメトリクス
-- **Custom Metrics**: ビジネスメトリクス
-
-### ログ管理
-
-- **CloudWatch Logs**: アプリケーションログ
-- **Structured Logging**: JSON形式のログ
-- **Log Aggregation**: ログの集約と検索
-
-### アラート設定
-
-- **Error Rate**: エラー率の監視
-- **Response Time**: レスポンス時間の監視
-- **Resource Usage**: リソース使用率の監視
-
-## セキュリティ
-
-### 実装済みセキュリティ対策
-
-- **認証・認可**: JWT + RBAC
-- **入力検証**: バリデーション + サニタイゼーション
-- **SQL インジェクション対策**: Prisma ORM使用
-- **XSS対策**: CSP + エスケープ処理
-- **CSRF対策**: SameSite Cookie
-- **HTTPS**: SSL/TLS暗号化
-- **Rate Limiting**: API制限
-- **セキュリティヘッダー**: Helmet.js使用
-
-### セキュリティチェック
-
-```bash
-# 依存関係の脆弱性チェック
-npm audit
-
-# セキュリティテスト
-npm run test:security
-
-# OWASP ZAP スキャン
-npm run security:scan
-```
-
-## パフォーマンス最適化
-
-### フロントエンド最適化
-
-- **Code Splitting**: 動的インポート
-- **Lazy Loading**: 遅延読み込み
-- **Memoization**: React.memo, useMemo
-- **Bundle Optimization**: Tree shaking
-- **Image Optimization**: WebP, 適切なサイズ
-
-### バックエンド最適化
-
-- **Database Indexing**: 適切なインデックス
-- **Query Optimization**: N+1問題の解決
-- **Caching**: Redis キャッシュ
-- **Connection Pooling**: データベース接続プール
-- **Compression**: Gzip圧縮
-
-## トラブルシューティング
-
-### よくある問題
-
-#### 1. データベース接続エラー
-
-```bash
-# データベースの状態確認
-docker-compose ps
-
-# ログ確認
-docker-compose logs postgres
-
-# 再起動
-docker-compose restart postgres
-```
-
-#### 2. フロントエンドビルドエラー
-
-```bash
-# キャッシュクリア
-rm -rf node_modules package-lock.json
-npm install
-
-# TypeScriptエラー確認
-npm run type-check
-```
-
-#### 3. API接続エラー
-
-```bash
-# バックエンドサーバーの状態確認
-curl http://localhost:8000/health
-
-# ログ確認
-npm run logs
-```
-
-## 貢献ガイドライン
-
-### コーディング規約
-
-- **TypeScript**: 厳密な型定義
-- **ESLint**: コード品質チェック
-- **Prettier**: コードフォーマット
-- **Conventional Commits**: コミットメッセージ規約
-
-### プルリクエスト
-
-1. 機能ブランチで開発
-2. テストの追加・更新
-3. ドキュメントの更新
-4. レビューの実施
-
-## ライセンス
-
-このサンプルアプリケーションは学習目的で作成されており、MITライセンスの下で公開されています。
+- 認可: 他人のタスクを取得・変更できないか
+- 入力検証: サーバー側で検証しているか
+- 秘密情報: コード、ログ、イメージに含まれていないか
+- CSRFとXSS: トークンの保存場所に応じた対策があるか
+- レート制限: ログインAPIに設定しているか
+- 依存関係: `npm audit`で既知の脆弱性を確認したか
 
 ## 関連リンク
 
 - [Kiroチュートリアル](../../README.md)
-- [第2章: 本格的なアプリを作ろう](../../docs/chapter2/)
-- [API仕様書](#api仕様)
-- [デプロイメントガイド](#デプロイメント)
+- [第2章: 設計・レビュー・実装](../../docs/chapter2/design-review-implementation.md)

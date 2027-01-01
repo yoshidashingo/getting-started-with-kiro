@@ -4,15 +4,17 @@
   "description": "Kiro Tutorial Documentation and Samples",
   "main": "index.js",
   "scripts": {
-    "validate": "npm run validate:docs && npm run validate:code && npm run validate:procedures",
+    "validate": "npm run validate:footers && npm run validate:docs && npm run validate:code && npm run validate:procedures",
+    "docs:footer": "node scripts/update-footers.js",
+    "validate:footers": "node scripts/update-footers.js --check",
     "validate:docs": "node scripts/validate-docs.js",
     "validate:code": "node scripts/test-code-samples.js",
     "validate:procedures": "node scripts/validate-procedures.js",
     "test:validators": "node scripts/test-validators.js",
     "test": "npm run test:validators && node --test examples/notification/notification.test.mjs && npm run validate",
     "build": "echo 'Building documentation...' && npm run validate",
-    "serve": "python -m http.server 8000",
-    "serve:node": "npx http-server -p 8000",
+    "serve": "python3 -m http.server 8000 --bind 127.0.0.1",
+    "serve:node": "http-server -a 127.0.0.1 -p 8000",
     "clean": "rm -rf node_modules/.cache",
     "setup": "npm ci && echo 'Setup complete!'",
     "lint": "echo 'Linting documentation...' && npm run validate:docs",
@@ -34,18 +36,19 @@
     "@types/react": "18.3.24",
     "github-slugger": "1.5.0",
     "http-server": "^14.1.1",
-    "markdown-it": "14.1.1",
-    "typescript": "5.9.2"
+    "markdown-it": "14.5.0",
+    "typescript": "5.9.2",
+    "yaml": "2.9.1"
   },
   "engines": {
-    "node": ">=16.0.0"
+    "node": ">=22.0.0"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/kiro-tutorial/documentation"
+    "url": "https://github.com/yoshidashingo/getting-started-with-kiro"
   },
   "bugs": {
-    "url": "https://github.com/kiro-tutorial/documentation/issues"
+    "url": "https://github.com/yoshidashingo/getting-started-with-kiro/issues"
   },
-  "homepage": "https://github.com/kiro-tutorial/documentation#readme"
+  "homepage": "https://github.com/yoshidashingo/getting-started-with-kiro#readme"
 }

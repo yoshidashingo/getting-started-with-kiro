@@ -19,7 +19,7 @@
 
 ### 1.1 Kiroの起動
 
-1. Kiroを起動
+1. Kiroを起動し、サインインする（未導入なら[Kiro解説](kiro-introduction.md)の手順でインストール）
 2. 新しいプロジェクト用のフォルダを準備（例：`my-first-kiro`）
 3. `File` → `Open Folder` でフォルダを選択
 4. プロジェクトが開かれることを確認
@@ -92,8 +92,8 @@ Kiroが作成した要件を確認し、必要に応じて調整します：
 
 ```
 要件を確認しました。以下の点を追加してください：
-- キーボード操作（矢印キー、スペースキー）
-- 一時停止機能
+- キーボード操作（左右矢印で移動、上矢印で回転、下矢印で高速落下）
+- Pキーでの一時停止と再開
 - レベル（落下速度）の調整
 ```
 
@@ -101,7 +101,7 @@ Kiroが作成した要件を確認し、必要に応じて調整します：
 
 設計ドキュメントが作成されたら、内容を確認：
 
-- ゲームループの設計
+- ゲームループの設計（一時停止や再スタートの後もループが1本だけか）
 - データ構造（ゲームボード、テトリミノ）
 - イベント処理の仕組み
 
@@ -152,24 +152,23 @@ tetris-gameフォルダに移動してからサーバーを起動します：
 ```bash
 cd tetris-game
 
-# Python 3の場合
-python -m http.server 8000
+# macOS / Linux
+python3 -m http.server 8000 --bind 127.0.0.1
 
-# Python 2の場合
-python -m SimpleHTTPServer 8000
+# Windows
+py -m http.server 8000 --bind 127.0.0.1
 ```
+
+`--bind 127.0.0.1`を付けると、自分のPCからだけアクセスできます。サーバーは`Ctrl + C`で停止します。
 
 #### 方法2: Node.js
 
 ```bash
 cd tetris-game
-
-# http-serverをインストール（初回のみ）
-npm install -g http-server
-
-# サーバー起動
-http-server
+npx http-server -a 127.0.0.1 -p 8000
 ```
+
+初回は`http-server`のダウンロード確認が表示されます。
 
 #### 方法3: Live Server（VS Code拡張）
 
@@ -181,9 +180,10 @@ http-server
 1. ブラウザで `http://localhost:8000` にアクセス
 2. テトリスゲームが表示されることを確認
 3. 基本操作をテスト：
-   - 矢印キー: ブロックの移動
-   - 上矢印: ブロックの回転
-   - スペースキー: 高速落下
+   - 左右矢印キー: ブロックの移動
+   - 上矢印キー: ブロックの回転
+   - 下矢印キー: 高速落下
+   - Pキー: 一時停止と再開
 
 ### 5.3 動作確認のチェックポイント
 
@@ -205,7 +205,7 @@ http-server
 ゲームをテストしました。以下の改善をお願いします：
 1. ブロックの落下速度が速すぎます
 2. 次のブロックのプレビューを追加してください
-3. ハードドロップ（一気に落下）機能を追加してください
+3. スペースキーでのハードドロップ（一気に落下）機能を追加してください
 ```
 
 ### 6.2 要件の更新
@@ -319,8 +319,8 @@ Kiroによって以下のファイル構成が作成されます：
 
 **解決方法**:
 ```bash
-# ポートが使用中の場合、別のポートを使用
-python -m http.server 8080
+# ポートが使用中の場合、別のポートを使用（Windowsではpython3をpyに変える）
+python3 -m http.server 8080 --bind 127.0.0.1
 ```
 
 #### 問題2: ブロックが正しく表示されない
@@ -364,16 +364,23 @@ python -m http.server 8080
 
 ---
 
-<div align="center">
-
-| [← 📖 Kiro解説](kiro-introduction.md) | [🏠 目次](../../README.md) | [🧪 Playwright MCP →](playwright-mcp-testing.md) |
-|:---:|:---:|:---:|
-
-</div>
-
----
-
 ### 🔗 関連リソース
 - [🎮 テトリス完成版](../../examples/tetris-backup/)
 - [🛠️ トラブルシューティング](../troubleshooting/common-issues.md)
 - [❓ FAQ](../troubleshooting/faq.md)
+
+<!-- footer:start 自動生成。変更は scripts/update-footers.js -->
+
+---
+
+- **第1章** 2 / 3 ■■□
+- **全体** 2 / 13 ■■□□□□□□□□□□□
+- **読む時間の目安** 約6分（演習を除く）
+
+| 前のページ | 目次 | 次のページ |
+|:---|:---:|---:|
+| [← Kiro解説](kiro-introduction.md) | [🏠 目次](../../README.md) | [Playwright MCP →](playwright-mcp-testing.md) |
+
+[↑ このページの先頭へ戻る](#kiroを使ってテトリスを作ってみよう)
+
+<!-- footer:end -->

@@ -50,7 +50,7 @@ Webアプリケーション開発に特化したCI設定。
 - 商用プロジェクト
 
 ### 応用例　AWSへのデプロイを設計する場合
-AWS環境への自動デプロイ設定。
+AWS環境への手動デプロイ設定。同じコミットのCIが成功していることを確認してから始めます。
 
 **含まれる処理:**
 - ECRへのイメージプッシュ
@@ -77,16 +77,16 @@ env:
 
 ### 条件付き実行
 
+`on`は1つのワークフローに1回だけ書き、複数の条件をその中に並べます。
+
 ```yaml
-# 特定のブランチでのみ実行
 on:
+  # 特定のブランチでのみ実行
   push:
     branches: [ main, develop ]
   pull_request:
     branches: [ main ]
-
-# 手動実行オプション
-on:
+  # 手動実行オプション
   workflow_dispatch:
     inputs:
       environment:
@@ -100,7 +100,7 @@ on:
 ```yaml
 strategy:
   matrix:
-    node-version: [16, 18, 20]
+    node-version: [22, 24, 26]
     os: [ubuntu-latest, windows-latest, macos-latest]
 ```
 
@@ -108,7 +108,7 @@ strategy:
 
 ```yaml
 - name: Cache dependencies
-  uses: actions/cache@v3
+  uses: actions/cache@v6
   with:
     path: ~/.npm
     key: ${{ runner.os }}-node-${{ hashFiles('**/package-lock.json') }}
@@ -128,15 +128,17 @@ Tests are flaky and sometimes fail
 ```
 
 **解決方法:**
+まず原因（固定時間の待機、テスト間で共有したデータ、外部サービスへの依存）を直します。調査中だけ再試行する場合は、すべて失敗したときに必ず失敗で終わらせます。
+
 ```yaml
-# リトライ機能の追加
 - name: Run tests with retry
   run: |
     for i in {1..3}; do
-      npm test && break
-      echo "Test failed, retrying..."
+      if npm test; then exit 0; fi
+      echo "Test failed (attempt $i)"
       sleep 10
     done
+    exit 1
 ```
 
 #### 2. ビルド時間が長い
@@ -149,14 +151,20 @@ CI pipeline takes too long to complete
 **解決方法:**
 ```yaml
 # 並列実行とキャッシュの活用
-strategy:
-  matrix:
-    test-group: [unit, integration, e2e]
-
-- uses: actions/cache@v3
-  with:
-    path: node_modules
-    key: ${{ runner.os }}-node-${{ hashFiles('package-lock.json') }}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        test-group: [unit, integration, e2e]
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/setup-node@v7
+      with:
+        node-version: '24'
+        cache: 'npm'
+    - run: npm ci
+    - run: npm run test:${{ matrix.test-group }}
 ```
 
 #### 3. デプロイが失敗する
@@ -168,18 +176,19 @@ Deployment fails with permission errors
 
 **解決方法:**
 ```yaml
-# 適切な権限設定
-permissions:
-  contents: read
-  packages: write
-  id-token: write
-
-# IAMロールの使用
-- name: Configure AWS credentials
-  uses: aws-actions/configure-aws-credentials@v4
-  with:
-    role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
-    aws-region: ${{ env.AWS_REGION }}
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # OIDCに必要
+    steps:
+    # 長期間有効なアクセスキーの代わりにIAMロールを使う
+    - name: Configure AWS credentials
+      uses: aws-actions/configure-aws-credentials@v6
+      with:
+        role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+        aws-region: ${{ env.AWS_REGION }}
 ```
 
 ## 📚 ベストプラクティス
@@ -202,12 +211,9 @@ permissions:
 
 ```yaml
 # 効率的なキャッシュ戦略
-- uses: actions/cache@v3
+- uses: actions/cache@v6
   with:
-    path: |
-      ~/.npm
-      ~/.cache
-      node_modules
+    path: ~/.npm # npm ciはnode_modulesを作り直すため、キャッシュしない
     key: ${{ runner.os }}-deps-${{ hashFiles('**/package-lock.json') }}
 ```
 
@@ -231,14 +237,15 @@ jobs:
 ```yaml
 # 失敗時の通知
 - name: Notify on failure
-  if: failure()
-  uses: 8398a7/action-slack@v3
-  with:
-    status: failure
-    text: 'CI Pipeline failed!'
+  if: failure() # 同じジョブ内の前のステップが失敗したとき
   env:
     SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+  run: |
+    curl --fail --silent --show-error -H 'Content-Type: application/json' \
+      --data '{"text": "CI Pipeline failed!"}' "$SLACK_WEBHOOK_URL"
 ```
+
+通知を別のジョブにする場合は、`contains(needs.*.result, 'failure')`で先行ジョブの結果を判定します（[基本CI](github-actions/basic-ci.yml)の`notify`ジョブを参照）。
 
 ## 📈 メトリクスと改善
 
@@ -257,7 +264,9 @@ jobs:
   run: npm run test:coverage
   
 - name: Upload coverage
-  uses: codecov/codecov-action@v3
+  uses: codecov/codecov-action@v7
+  with:
+    token: ${{ secrets.CODECOV_TOKEN }}
 ```
 
 ### 継続的改善
@@ -270,13 +279,6 @@ jobs:
 4. 効果測定
 5. フィードバック反映
 ```
-
-## 🔄 更新履歴
-
-- v1.0.0: 基本テンプレート作成
-- v1.1.0: AWS デプロイテンプレート追加
-- v1.2.0: セキュリティスキャン強化
-- v1.3.0: パフォーマンス最適化
 
 ---
 

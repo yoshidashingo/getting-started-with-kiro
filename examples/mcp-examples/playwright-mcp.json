@@ -1,11 +1,11 @@
 {
   "mcpServers": {
     "playwright": {
-      "command": "uvx",
-      "args": ["mcp-server-playwright@latest"],
-      "env": {
-        "FASTMCP_LOG_LEVEL": "ERROR"
-      },
+      "command": "npx",
+      "args": [
+        "-y",
+        "@playwright/mcp@latest"
+      ],
       "disabled": false,
       "autoApprove": []
     }

@@ -6,16 +6,31 @@ Kiroの**Chat Context**機能は、AIに必要な情報を簡単かつ効率的�
 
 ## 利用可能なコンテキスト機能
 
-Kiroは6つの主要なコンテキスト参照機能を提供します：
+チャット入力欄で`#`を入力し、候補から選びます。このガイドでは、よく使う6つを詳しく説明します。
 
-### 1. #File - ファイル参照
+| 参照 | 渡す情報 |
+|---|---|
+| `#file` | 指定したファイル |
+| `#folder` | 指定したフォルダとその内容 |
+| `#problems` | 現在のファイルで検出された問題 |
+| `#terminal` | ターミナルの最近の出力とコマンド履歴 |
+| `#git diff` | 現在のGitの変更 |
+| `#codebase` | プロジェクト全体から関連ファイルを検索 |
+
+ほかに`#current`（開いているファイル）、`#url`（Webページ）、`#spec`（Specの3ファイル）、`#steering`（Steeringファイル）、`#mcp`（MCPのツール）なども使えます。すべての一覧は[公式のChat](https://kiro.dev/docs/ide/chat/)で確認できます。
+
+> 📝 このページの例の`#file src/app.ts`は、「`#file`の候補から`src/app.ts`を選ぶ」という意味です。
+
+> ⚠️ 参照した内容はAIモデルに送られます。`.env`や、秘密情報が表示されたターミナルは参照しないでください。
+
+### 1. #file - ファイル参照
 
 特定のファイルの内容をKiroに伝えます。
 
 #### 基本的な使い方
 
 ```
-#File src/components/UserProfile.tsx
+#file src/components/UserProfile.tsx
 
 このコンポーネントを最適化してください。
 ```
@@ -23,9 +38,9 @@ Kiroは6つの主要なコンテキスト参照機能を提供します：
 #### 複数ファイルの参照
 
 ```
-#File src/components/UserProfile.tsx
-#File src/types/User.ts
-#File src/hooks/useUser.ts
+#file src/components/UserProfile.tsx
+#file src/types/User.ts
+#file src/hooks/useUser.ts
 
 これらのファイルの関係性を説明してください。
 ```
@@ -41,31 +56,31 @@ Kiroは6つの主要なコンテキスト参照機能を提供します：
 
 ```
 # 例1: パフォーマンス最適化
-#File src/utils/dataProcessor.ts
+#file src/utils/dataProcessor.ts
 
 このファイルのパフォーマンスを改善してください。
 特に、大量データ処理の部分を最適化したいです。
 
 # 例2: TypeScript型の改善
-#File src/types/api.ts
+#file src/types/api.ts
 
 型定義をより厳密にして、型安全性を向上させてください。
 
 # 例3: テストの追加
-#File src/services/authService.ts
+#file src/services/authService.ts
 
 このサービスの単体テストを作成してください。
 エッジケースも含めて網羅的にテストしたいです。
 ```
 
-### 2. #Folder - フォルダ参照
+### 2. #folder - フォルダ参照
 
 フォルダ全体の構造とファイル一覧をKiroに伝えます。
 
 #### 基本的な使い方
 
 ```
-#Folder src/components/
+#folder src/components/
 
 このフォルダの構造を説明してください。
 ```
@@ -81,43 +96,42 @@ Kiroは6つの主要なコンテキスト参照機能を提供します：
 
 ```
 # 例1: 構造の改善提案
-#Folder src/components/
+#folder src/components/
 
 このフォルダの構造を分析して、
 より保守しやすい構成を提案してください。
 
 # 例2: 新規コンポーネントの追加
-#Folder src/components/user/
+#folder src/components/user/
 
 既存のパターンに従って、
 UserSettingsコンポーネントを追加してください。
 
 # 例3: 命名規則の統一
-#Folder src/services/
+#folder src/services/
 
 ファイル命名規則を統一してください。
 kebab-caseに統一したいです。
 ```
 
-### 3. #Problems - 問題参照
+### 3. #problems - 問題参照
 
-現在のエディタで検出されているエラー、警告、リント問題をKiroに伝えます。
+現在開いているファイルで検出されているエラーや警告をKiroに伝えます。ほかのファイルの問題は含まれません。プロジェクト全体の問題は、型チェックやリントのコマンドを実行して`#terminal`で渡します。
 
 #### 基本的な使い方
 
 ```
-#Problems
+#problems
 
-現在の問題を全て修正してください。
+このファイルの問題を全て修正してください。
 ```
 
 #### 検出される問題の種類
 
-- **構文エラー**: TypeScript/JavaScriptの構文エラー
-- **型エラー**: TypeScriptの型チェックエラー
-- **リント警告**: ESLint、Prettierの警告
-- **セキュリティ警告**: 潜在的なセキュリティ問題
-- **パフォーマンス警告**: 非効率なコードパターン
+表示される内容は、プロジェクトに入っている言語機能や拡張機能によって変わります。
+
+- **構文エラー**と**型エラー**: TypeScriptなどの言語機能が検出
+- **リントの警告**: ESLintなどの拡張機能を導入している場合に検出
 
 #### 活用シーン
 
@@ -130,32 +144,32 @@ kebab-caseに統一したいです。
 
 ```
 # 例1: 型エラーの修正
-#Problems
+#problems
 
 TypeScriptの型エラーを全て修正してください。
 型推論を活用して、明示的な型注釈を最小限にしてください。
 
 # 例2: ESLint警告の解消
-#Problems
+#problems
 
 ESLintの警告を全て解消してください。
 ただし、意図的な実装は維持してください。
 
-# 例3: セキュリティ問題の修正
-#Problems
+# 例3: 警告の説明
+#problems
 
-セキュリティ関連の警告を優先的に修正してください。
-XSSやSQLインジェクションのリスクを排除したいです。
+それぞれの警告が出る理由と、修正した場合の影響を説明してください。
+まだファイルは変更しないでください。
 ```
 
-### 4. #Terminal - ターミナル参照
+### 4. #terminal - ターミナル参照
 
 ターミナルの出力内容（コマンド履歴、エラーメッセージなど）をKiroに伝えます。
 
 #### 基本的な使い方
 
 ```
-#Terminal
+#terminal
 
 このエラーを解決してください。
 ```
@@ -171,32 +185,32 @@ XSSやSQLインジェクションのリスクを排除したいです。
 
 ```
 # 例1: npm installエラーの解決
-#Terminal
+#terminal
 
 依存関係のインストールエラーを解決してください。
-互換性のある バージョンを提案してください。
+互換性のあるバージョンを提案してください。
 
 # 例2: テスト失敗の修正
-#Terminal
+#terminal
 
 失敗しているテストを修正してください。
 テストの意図を維持しながら、実装を修正したいです。
 
 # 例3: ビルドエラーの解決
-#Terminal
+#terminal
 
 ビルドエラーを解決してください。
 Webpack設定の問題かもしれません。
 ```
 
-### 5. #Git Diff - Git差分参照
+### 5. #git diff - Git差分参照
 
 現在の変更内容（コミット前の差分）をKiroに伝えます。
 
 #### 基本的な使い方
 
 ```
-#Git Diff
+#git diff
 
 この変更をレビューしてください。
 ```
@@ -212,7 +226,7 @@ Webpack設定の問題かもしれません。
 
 ```
 # 例1: 変更のレビュー
-#Git Diff
+#git diff
 
 この変更をレビューしてください。
 以下の観点で確認したいです：
@@ -222,26 +236,26 @@ Webpack設定の問題かもしれません。
 - テストカバレッジ
 
 # 例2: コミットメッセージの生成
-#Git Diff
+#git diff
 
 この変更に適したコミットメッセージを生成してください。
 Conventional Commits形式で作成してください。
 
 # 例3: 破壊的変更の確認
-#Git Diff
+#git diff
 
 この変更が既存の機能に影響を与えないか確認してください。
 特にAPIの互換性を維持したいです。
 ```
 
-### 6. #Codebase - コードベース全体参照
+### 6. #codebase - コードベース全体参照
 
 プロジェクト全体をインデックス化して、関連するコードを検索・参照します。
 
 #### 基本的な使い方
 
 ```
-#Codebase
+#codebase
 
 認証機能の実装を探して説明してください。
 ```
@@ -257,19 +271,19 @@ Conventional Commits形式で作成してください。
 
 ```
 # 例1: 機能の実装場所を特定
-#Codebase
+#codebase
 
 ユーザー認証機能はどこに実装されていますか？
 関連するファイルを全て教えてください。
 
 # 例2: 依存関係の分析
-#Codebase
+#codebase
 
 UserServiceに依存しているコンポーネントを
 全て教えてください。
 
 # 例3: パターンの統一
-#Codebase
+#codebase
 
 APIエンドポイントの実装パターンを分析して、
 統一されていない部分を指摘してください。
@@ -282,8 +296,8 @@ APIエンドポイントの実装パターンを分析して、
 ### パターン1: ファイル + 問題
 
 ```
-#File src/components/UserForm.tsx
-#Problems
+#file src/components/UserForm.tsx
+#problems
 
 このファイルの問題を全て修正してください。
 ```
@@ -291,8 +305,8 @@ APIエンドポイントの実装パターンを分析して、
 ### パターン2: フォルダ + コードベース
 
 ```
-#Folder src/components/
-#Codebase
+#folder src/components/
+#codebase
 
 このフォルダのコンポーネントが
 プロジェクト全体でどのように使用されているか
@@ -302,8 +316,8 @@ APIエンドポイントの実装パターンを分析して、
 ### パターン3: Git Diff + ターミナル
 
 ```
-#Git Diff
-#Terminal
+#git diff
+#terminal
 
 変更後にテストが失敗しています。
 原因を特定して修正してください。
@@ -312,8 +326,8 @@ APIエンドポイントの実装パターンを分析して、
 ### パターン4: ファイル + コードベース
 
 ```
-#File src/services/paymentService.ts
-#Codebase
+#file src/services/paymentService.ts
+#codebase
 
 この決済サービスを使用している
 全ての箇所を教えてください。
@@ -325,20 +339,20 @@ APIエンドポイントの実装パターンを分析して、
 
 ```
 # ステップ1: 特定のファイルから開始
-#File src/components/Button.tsx
+#file src/components/Button.tsx
 このコンポーネントを分析してください。
 
 # ステップ2: 関連ファイルを追加
-#File src/components/Button.tsx
-#File src/styles/button.css
+#file src/components/Button.tsx
+#file src/styles/button.css
 スタイルとの整合性を確認してください。
 
 # ステップ3: 必要に応じてフォルダ全体
-#Folder src/components/
+#folder src/components/
 全体の一貫性を確認してください。
 
 # ステップ4: 最後の手段としてコードベース全体
-#Codebase
+#codebase
 プロジェクト全体での使用状況を確認してください。
 ```
 
@@ -346,7 +360,7 @@ APIエンドポイントの実装パターンを分析して、
 
 ```
 # 良い例
-#File src/utils/validator.ts
+#file src/utils/validator.ts
 
 このバリデーション関数を以下の要件で改善してください：
 1. エラーメッセージを日本語化
@@ -354,7 +368,7 @@ APIエンドポイントの実装パターンを分析して、
 3. 型安全性の向上
 
 # 悪い例
-#File src/utils/validator.ts
+#file src/utils/validator.ts
 改善してください。
 ```
 
@@ -362,15 +376,15 @@ APIエンドポイントの実装パターンを分析して、
 
 ```
 # 小さな変更: 特定のファイル
-#File src/config.ts
+#file src/config.ts
 設定値を更新してください。
 
 # 中規模の変更: フォルダ
-#Folder src/components/user/
+#folder src/components/user/
 ユーザー関連コンポーネントを統一してください。
 
 # 大規模な変更: コードベース
-#Codebase
+#codebase
 プロジェクト全体のエラーハンドリングを統一してください。
 ```
 
@@ -378,39 +392,15 @@ APIエンドポイントの実装パターンを分析して、
 
 ### コンテキストサイズの管理
 
-```typescript
-// 効率的なコンテキスト使用
-interface ContextStrategy {
-  small: string[];    // < 1000行
-  medium: string[];   // 1000-5000行
-  large: string[];    // > 5000行
-}
+必要な範囲だけを渡すと、応答が正確になり、クレジットの消費も抑えられます。
 
-const strategy: ContextStrategy = {
-  // 小規模: 直接ファイル参照
-  small: ['#File src/utils/helper.ts'],
-  
-  // 中規模: フォルダ参照
-  medium: ['#Folder src/components/'],
-  
-  // 大規模: コードベース検索
-  large: ['#Codebase', '認証機能の実装を探して']
-};
-```
+| 分かっていること | 使う参照 |
+|---|---|
+| 対象のファイル | `#file` |
+| 対象のフォルダ | `#folder` |
+| 場所が分からない | `#codebase`で探し、見つけたファイルを次から`#file`で渡す |
 
-### キャッシュの活用
-
-```
-# 頻繁に参照するファイルは変数化
-設定ファイル = #File src/config.ts
-型定義 = #File src/types/index.ts
-
-# 後で参照
-{設定ファイル}
-{型定義}
-
-この2つのファイルの整合性を確認してください。
-```
+毎回同じファイルを渡している場合は、[Steeringファイル](steering-advanced.md)から参照すると、指定を省けます。
 
 ## トラブルシューティング
 
@@ -421,11 +411,11 @@ const strategy: ContextStrategy = {
 **解決方法**:
 ```
 # 悪い例
-#Codebase
+#codebase
 全てのファイルを分析してください。
 
 # 良い例
-#Folder src/components/
+#folder src/components/
 このフォルダのコンポーネントを分析してください。
 ```
 
@@ -436,101 +426,61 @@ const strategy: ContextStrategy = {
 **解決方法**:
 ```
 # 段階的に範囲を拡大
-#File src/services/userService.ts
+#file src/services/userService.ts
 # → 情報不足の場合
-#Folder src/services/
+#folder src/services/
 # → さらに必要な場合
-#Codebase
+#codebase
 userServiceに関連するファイルを全て教えてください。
 ```
 
-### 問題3: #Problemsが検出されない
+### 問題3: #problemsが検出されない
 
 **症状**: 明らかなエラーがあるのに検出されない
 
 **解決方法**:
-```bash
-# エディタの診断機能を確認
-# TypeScriptサーバーの再起動
-# ESLintの設定確認
+1. 問題のあるファイルをエディタで開いて、選択した状態にします。
+2. エディタの「問題」パネルに表示されているか確認します。表示されていなければ、言語の拡張機能やESLintの設定を見直します。
+3. コマンドで調べた結果を`#terminal`で渡します。
 
-# または、明示的にファイルを指定
-#File src/problematic-file.ts
-#Problems
-このファイルの問題を確認してください。
+```
+#terminal
+
+npx tsc --noEmitの結果に出ているエラーを修正してください。
 ```
 
 ## 高度な活用テクニック
 
-### 1. 動的コンテキスト生成
+### 1. 最近変更したファイルの一覧を作る
 
-Gitリポジトリのルートで、6件以上のコミットがあるブランチ上でNode.jsから実行します。
-
-```javascript
-const { execFileSync } = require('node:child_process');
-
-// スクリプトでコンテキストを生成
-const recentFiles = execFileSync('git', ['diff', '--name-only', 'HEAD~5'], { encoding: 'utf8' })
-  .split('\n')
-  .filter(f => f.endsWith('.ts'))
-  .map(f => `#File ${f}`)
-  .join('\n');
-
-console.log(recentFiles);
-// Kiroに貼り付けて使用
-```
-
-### 2. コンテキストテンプレート
-
-```markdown
-<!-- .kiro/templates/review-template.md -->
-# コードレビューテンプレート
-
-#Git Diff
-
-以下の観点でレビューしてください：
-
-## セキュリティ
-- [ ] 入力値の検証
-- [ ] 認証・認可の確認
-- [ ] 機密情報の保護
-
-## パフォーマンス
-- [ ] 不要な処理の削除
-- [ ] 効率的なアルゴリズム
-- [ ] メモリ使用量
-
-## 可読性
-- [ ] 命名規則の遵守
-- [ ] コメントの適切性
-- [ ] コードの簡潔性
-```
-
-### 3. ワークフロー自動化
+6件以上のコミットがあるブランチで実行すると、最近の5コミットで変わったTypeScriptファイルを一覧にできます。
 
 ```bash
-#!/bin/bash
-# review-changes.sh
-
-# 変更されたファイルを取得
-changed_files=$(git diff --name-only | grep '\.ts$')
-
-# Kiroコンテキストを生成
-echo "#Git Diff" > /tmp/kiro-context.txt
-echo "" >> /tmp/kiro-context.txt
-
-for file in $changed_files; do
-  echo "#File $file" >> /tmp/kiro-context.txt
-done
-
-echo "" >> /tmp/kiro-context.txt
-echo "これらの変更をレビューしてください。" >> /tmp/kiro-context.txt
-
-# クリップボードにコピー
-cat /tmp/kiro-context.txt | pbcopy
-
-echo "Kiroコンテキストをクリップボードにコピーしました。"
+git diff --name-only HEAD~5 -- '*.ts'
 ```
+
+出力を見て、必要なファイルを`#file`で選びます。
+
+### 2. 繰り返す依頼をコマンドにする
+
+何度も使う依頼は、手動で呼び出すSteeringファイルにします。`.kiro/steering/review.md`を作ります。
+
+```markdown
+---
+inclusion: manual
+---
+
+# コードレビュー
+
+現在のGit差分を、以下の観点でレビューしてください。
+
+- 入力値の検証と認可
+- 機密情報の混入
+- 不要な処理
+- 命名と読みやすさ
+```
+
+チャットで`/review`と入力し、`#git diff`を付けて送ります。
 
 ## まとめ
 
@@ -543,7 +493,7 @@ Chat Context機能の効果的な活用により：
 
 > 💡 **推奨アプローチ**: 小さなスコープから始めて、必要に応じて段階的に拡大していくことをお勧めします。
 
-> 📖 **公式ドキュメント**: 最新の機能と詳細については [kiro.dev/docs](https://kiro.dev/docs/) を参照してください
+> 📖 **公式ドキュメント**: [Chat](https://kiro.dev/docs/ide/chat/)
 
 ---
 
@@ -551,5 +501,20 @@ Chat Context機能の効果的な活用により：
 
 - [🏠 目次](../../README.md)
 - [📖 Kiro基礎解説](../chapter1/kiro-introduction.md)
-- [🎯 Autonomy Modes](autonomy-modes.md)
+- [🎯 権限モード](autonomy-modes.md)
 - [🛠️ トラブルシューティング](../troubleshooting/common-issues.md)
+
+<!-- footer:start 自動生成。変更は scripts/update-footers.js -->
+
+---
+
+- **機能リファレンス** 2 / 6 ■■□□□□
+- **読む時間の目安** 約7分（演習を除く）
+
+| 前のページ | 目次 | 次のページ |
+|:---|:---:|---:|
+| [← 権限モード](autonomy-modes.md) | [🏠 目次](../../README.md) | [Specs →](specs-workflow.md) |
+
+[↑ このページの先頭へ戻る](#chat-contextチャットコンテキスト完全ガイド)
+
+<!-- footer:end -->

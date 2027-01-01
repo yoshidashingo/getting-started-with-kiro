@@ -16,6 +16,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execSync } = require('child_process');
+const YAML = require('yaml');
 const markdown = require('markdown-it')();
 
 class CodeSampleTester {
@@ -46,6 +47,12 @@ class CodeSampleTester {
             // 各ファイルのコードサンプルをテスト
             for (const file of docFiles) {
                 await this.testFileCodeSamples(file);
+            }
+
+            // 配布しているYAMLファイルをテスト
+            for (const file of this.findDocumentFiles(['.yml', '.yaml'])) {
+                console.log(`🔍 テスト中: ${file}`);
+                this.testYAML(fs.readFileSync(file, 'utf-8'), file);
             }
 
             // サンプルプロジェクトのテスト
@@ -83,9 +90,10 @@ class CodeSampleTester {
     /**
      * ドキュメントファイルを検索
      */
-    findDocumentFiles() {
+    findDocumentFiles(extensions = ['.md']) {
         const files = [];
         const searchDirs = ['docs', 'examples', 'templates'];
+        const ignoredDirs = ['node_modules', 'dist', 'build'];
 
         const searchDir = (dir) => {
             if (!fs.existsSync(dir)) return;
@@ -96,8 +104,8 @@ class CodeSampleTester {
                 const stat = fs.statSync(fullPath);
 
                 if (stat.isDirectory()) {
-                    searchDir(fullPath);
-                } else if (item.endsWith('.md')) {
+                    if (!ignoredDirs.includes(item)) searchDir(fullPath);
+                } else if (extensions.includes(path.extname(item))) {
                     files.push(fullPath);
                 }
             }
@@ -285,24 +293,13 @@ class CodeSampleTester {
      */
     testYAML(code, filePath) {
         try {
-            // 簡易的なYAMLチェック（yamlライブラリが利用できない場合）
             const processedCode = this.processCodePlaceholders(code);
-            
-            // 基本的な構文エラーをチェック
-            const lines = processedCode.split('\n');
-            let indentLevel = 0;
-            
-            for (const line of lines) {
-                if (line.trim() === '') continue;
-                
-                const currentIndent = line.length - line.trimStart().length;
-                if (currentIndent % 2 !== 0) {
-                    throw new Error('インデントは2の倍数である必要があります');
-                }
+            for (const document of YAML.parseAllDocuments(processedCode)) {
+                if (document.errors.length) throw document.errors[0];
             }
-            
+
             this.results.passed++;
-            console.log(`  ✅ YAML基本チェック合格`);
+            console.log(`  ✅ YAML構文チェック合格`);
         } catch (error) {
             this.addError(filePath, `YAML構文エラー: ${error.message}`);
         }
@@ -436,24 +433,21 @@ class CodeSampleTester {
             // package.jsonの妥当性チェック
             const packageJson = JSON.parse(fs.readFileSync(path.join(projectPath, 'package.json'), 'utf-8'));
             
-            // 依存関係のチェック
-            if (packageJson.dependencies || packageJson.devDependencies) {
-                console.log(`  📦 依存関係チェック合格`);
-            }
+            if (!packageJson.scripts) throw new Error('scriptsがありません');
 
-            // スクリプトの存在チェック
-            if (packageJson.scripts) {
-                const commonScripts = ['build', 'test', 'start', 'dev'];
-                const availableScripts = Object.keys(packageJson.scripts);
-                const hasCommonScript = commonScripts.some(script => availableScripts.includes(script));
-                
-                if (hasCommonScript) {
-                    console.log(`  🔧 スクリプト設定チェック合格`);
+            // npm runの呼び出し先が、対象のpackage.jsonに定義されているか確認
+            for (const [name, command] of Object.entries(packageJson.scripts)) {
+                const directory = command.match(/^cd (\S+) &&/)?.[1] ?? '.';
+                const target = path.join(projectPath, directory, 'package.json');
+                if (!fs.existsSync(target)) throw new Error(`${name}: ${target} がありません`);
+                const scripts = JSON.parse(fs.readFileSync(target, 'utf-8')).scripts ?? {};
+                for (const [, called] of command.matchAll(/npm run ([\w:-]+)/g)) {
+                    if (!scripts[called]) throw new Error(`${name}: ${target} に ${called} がありません`);
                 }
             }
 
             this.results.passed++;
-            console.log(`  ✅ Node.jsプロジェクト構造チェック合格`);
+            console.log(`  ✅ package.jsonのスクリプト参照チェック合格`);
 
         } catch (error) {
             this.addError(projectPath, `Node.jsプロジェクトエラー: ${error.message}`);

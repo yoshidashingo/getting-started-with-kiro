@@ -2,423 +2,395 @@
 
 ## 概要
 
-このガイドでは、Kiroを使用したチーム開発環境のセットアップ方法について説明します。GitHubリポジトリの作成から、Amazon Q DeveloperとGitHub Actionsの統合まで、チーム開発に必要な全ての手順を段階的に解説します。
+このガイドでは、GitHubリポジトリを作り、Kiroの設定をチームで共有し、GitHub Actionsでプルリクエストを自動検査するまでを説明します。
 
 ## 前提条件
 
-- Kiroがローカル環境にインストールされていること
-- GitHubアカウントを持っていること
-- 基本的なGitの操作に慣れていること
-- AWS アカウント（Amazon Q Developer使用時）
+- Kiro IDEにサインインできること
+- GitHubアカウントと[GitHub CLI](https://cli.github.com/)（`gh`）
+- Node.js 24
+- コミット、ブランチ、プッシュの基本が分かること
+
+次のコマンドで確認します。
+
+```bash
+node --version
+git --version
+gh auth status
+```
+
+`gh auth status`でログインしていないと表示されたら、`gh auth login`を実行します。
 
 ## 1. GitHubリポジトリの作成とセットアップ
 
-### 1.1 新しいリポジトリの作成
+### 1.1 動くプロジェクトを作る
 
-1. **GitHubでリポジトリを作成**
+CIで検査する対象として、小さなReactアプリとテストを作ります。
+
+```bash
+npm create vite@latest my-team-project -- --template react-ts --no-interactive
+cd my-team-project
+npm install
+npm install -D vitest
+npm pkg set scripts.test="vitest run"
+```
+
+`src/sum.ts`を作ります。
+
+```typescript
+export function sum(a: number, b: number): number {
+  return a + b
+}
+```
+
+`src/sum.test.ts`を作ります。
+
+```typescript excerpt
+import { expect, test } from 'vitest'
+import { sum } from './sum'
+
+test('2つの数を足す', () => {
+  expect(sum(1, 2)).toBe(3)
+})
+```
+
+3つのコマンドがすべて成功することを確認します。CIでも同じコマンドを使います。
+
+```bash
+npm run lint
+npm test
+npm run build
+```
+
+### 1.2 Kiroの設定を追加する
+
+```bash
+mkdir -p .kiro/steering .kiro/settings
+```
+
+`.kiro/steering/project-basics.md`に、チームのルールを書きます。1行目から`---`を書いてください。
+
+```markdown
+---
+inclusion: always
+---
+
+# プロジェクトの基本
+
+- React + TypeScriptで開発する
+- 変更したら`npm run lint`、`npm test`、`npm run build`を実行する
+- 秘密情報をコードに書かない
+```
+
+MCPを使う場合は、`.kiro/settings/mcp.json`をエディタで作ります。このフォルダはエージェントからの書き込みが禁止されているため、自分で保存します。次は、AWSの公開ドキュメントを調べる設定です。不要なら省略できます。
+
+```json
+{
+  "mcpServers": {
+    "aws-docs": {
+      "command": "uvx",
+      "args": ["awslabs.aws-documentation-mcp-server@latest"],
+      "env": {
+        "FASTMCP_LOG_LEVEL": "ERROR"
+      },
+      "disabled": false,
+      "autoApprove": []
+    }
+  }
+}
+```
+
+詳細は[AWSドキュメントのMCP設定](../chapter2/aws-mcp-setup.md)を参照してください。
+
+### 1.3 GitHubに登録する
+
+秘密情報を誤って登録しないように、`.gitignore`に`.env`を追加します。
+
+```bash
+printf '\n.env\n.env.*\n!.env.example\n' >> .gitignore
+git init -b main
+git add .
+git status
+```
+
+`git status`の一覧に、`node_modules`や`.env`が含まれていないことを確認してから、コミットします。次の`gh repo create`は、非公開のリポジトリを作ってプッシュします。
+
+```bash
+git commit -m "chore: initialize project"
+gh repo create my-team-project --private --source=. --push
+```
+
+### 1.4 mainブランチを守る
+
+このガイドでは、`main`から作業用のブランチを作り、プルリクエストで戻す方法（GitHub Flow）を使います。
+
+GitHubのリポジトリの「Settings」→「Rules」→「Rulesets」で、`main`に次のルールを設定します。
+
+- プルリクエストを必須にする
+- 1人以上の承認を必須にする
+- ステータスチェックの成功を必須にする（`test`は、次の節のワークフローを一度実行すると選べるようになります）
+
+非公開リポジトリでルールを有効にできるかどうかは、GitHubのプランによって異なります。使えない場合は、`main`に直接プッシュしないことをチームで決めます。
+
+## 2. GitHub Actionsの統合
+
+### 2.1 プルリクエストを検査する
+
+作業用のブランチを作ります。
+
+```bash
+git switch -c ci/add-checks
+mkdir -p .github/workflows
+```
+
+`.github/workflows/ci.yml`を作ります。
+
+```yaml
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run linting
+        run: npm run lint
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build application
+        run: npm run build
+
+      - name: Validate MCP configuration
+        run: |
+          if [ -f .kiro/settings/mcp.json ]; then
+            python3 -m json.tool .kiro/settings/mcp.json > /dev/null
+          fi
+```
+
+プルリクエストを作り、検査の結果を確認します。
+
+```bash
+git add .github/workflows/ci.yml
+git commit -m "ci: add checks"
+git push -u origin ci/add-checks
+gh pr create --fill
+gh pr checks --watch
+```
+
+「no checks reported」と表示されたら、検査がまだ始まっていません。数秒待って、`gh pr checks --watch`をもう一度実行します。
+
+最後に「test」が成功と表示されれば完了です。失敗したら、`gh run view --log-failed`で原因を確認します。
+
+### 2.2 デプロイを追加するとき
+
+デプロイの方法は、使うサービスによって異なります。次の点を決めてから追加します。
+
+| 決めること | 例 |
+|---|---|
+| 実行するきっかけ | ステージングは`main`へのマージ後、本番は手動 |
+| 承認する人 | GitHubのEnvironment `production`で承認者を指定 |
+| 認証の方法 | 長期間有効なキーを保存せず、OIDCで一時的な認証情報を取得 |
+| 成功の確認 | 公開したURLにアクセスして応答を確かめる |
+| 失敗したときの戻し方 | 1つ前のバージョンをデプロイし直す |
+
+次は、本番用の手動ワークフローの**雛形**です。デプロイの処理を書くまでは、必ず失敗します。未完成のまま「成功」と表示されるのを防ぐためです。
+
+```yaml
+name: Deploy to Production
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'デプロイするタグ（例: v1.2.3）'
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      - name: Check version format
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [[ ! "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "v1.2.3の形式で入力してください"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ inputs.version }}
+
+      - name: Deploy
+        run: |
+          echo "ここにデプロイの処理を書いてください"
+          exit 1
+```
+
+> ⚠️ 入力された値を`run`の中に`${{ inputs.version }}`と直接書くと、入力した文字がコマンドとして実行されることがあります。例のように`env`で渡し、`"$VERSION"`で使います。
+
+AWSへの具体的な例は、[Webアプリの設計・設定サンプル](../../examples/webapp-backup/)にあります。
+
+## 3. チーム開発のワークフロー
+
+### 3.1 日常的な開発フロー
+
+1. **最新の`main`からブランチを作る**
+
    ```bash
-   # GitHub CLIを使用する場合
-   gh repo create my-team-project --public --clone
-   
-   # または、GitHub Webインターフェースで作成後
-   git clone https://github.com/username/my-team-project.git
-   cd my-team-project
+   git switch main
+   git pull
+   git switch -c feature/task-filter
    ```
 
-2. **基本的なプロジェクト構造の作成**
+2. **Kiroで開発する**
+
+   大きな機能ではSpecを作り、要件と設計をチームで確認してから実装します。Specのファイルも一緒にコミットします。
+
+3. **変更を確認してコミットする**
+
    ```bash
-   # 基本ディレクトリ構造
-   mkdir -p src tests docs .kiro/steering .github/workflows
-   
-   # 基本ファイルの作成
-   touch README.md .gitignore
+   git status
+   git diff
+   git add src .kiro/specs
+   git commit -m "feat: add task filter"
    ```
 
-3. **Kiro設定ファイルの初期化**
+   `git add .`ですべてを追加する前に、意図しないファイルがないか確認してください。
+
+4. **プルリクエストを作る**
+
    ```bash
-   # Kiro設定ディレクトリの確認
-   ls -la .kiro/
-   
-   # 必要に応じてMCP設定を作成
-   touch .kiro/settings/mcp.json
+   git push -u origin feature/task-filter
+   gh pr create
    ```
 
-### 1.2 チーム開発用のブランチ戦略
+### 3.2 コードレビュー
 
-1. **Git Flowの設定**
-   ```bash
-   # メインブランチの保護
-   git checkout -b develop
-   git push -u origin develop
-   
-   # フィーチャーブランチの例
-   git checkout -b feature/user-authentication
-   ```
+レビューを頼む前に、Kiroに確認を頼みます。
 
-2. **ブランチ保護ルールの設定**
-   - GitHub Webインターフェースで以下を設定：
-     - `main`ブランチへの直接プッシュを禁止
-     - プルリクエストレビューを必須に設定
-     - ステータスチェックの通過を必須に設定
+```
+#git diff
 
-## 2. Amazon Q Developerの統合
+この変更をレビューしてください。
+- 要件と違う動作
+- 入力値の検証や権限の確認の漏れ
+- テストされていない条件
 
-### 2.1 Amazon Q Developerのセットアップ
+ファイルは変更せず、問題のある場所と理由を教えてください。
+```
 
-1. **AWS アカウントでのQ Developer有効化**
-   ```bash
-   # AWS CLIの設定（必要に応じて）
-   aws configure
-   ```
+AIの指摘には誤りや見落としがあります。最後は人が確認し、承認します。
 
-2. **VS Code拡張機能のインストール**
-   - AWS Toolkit for Visual Studio Code
-   - Amazon Q Developer拡張機能
+### 3.3 Kiroの設定を変更するとき
 
-3. **Kiroとの連携設定**（`.kiro/settings/mcp.json`）
-   ```json
-   {
-     "mcpServers": {
-       "aws-docs": {
-         "command": "uvx",
-         "args": ["awslabs.aws-documentation-mcp-server@latest"],
-         "env": {
-           "FASTMCP_LOG_LEVEL": "ERROR"
-         },
-         "disabled": false,
-         "autoApprove": []
-       }
-     }
-   }
-   ```
+`.kiro/steering/`、`.kiro/hooks/`、`.kiro/settings/mcp.json`の変更は、全員の環境に影響します。Hooksはコマンドを、MCPは外部のプログラムを実行するため、コードと同じようにレビューしてください。
 
-### 2.2 Q Developerを活用したコード生成
+## 4. 監視とメンテナンス
 
-1. **コード生成の基本的な使い方**
-   - Kiroのチャットで「#Codebase」を使用してプロジェクト全体のコンテキストを取得
-   - Q Developerの提案を参考にしながらKiroでコード生成
+`.github/workflows/health-check.yml`で、依存パッケージの脆弱性を毎週確認します。
 
-2. **ベストプラクティス**
-   - コード生成前に要件を明確に定義
-   - 生成されたコードのレビューを必ず実施
-   - セキュリティ面での検証を怠らない
+```yaml
+name: Project Health Check
 
-## 3. GitHub Actionsの統合
+on:
+  schedule:
+    - cron: '0 0 * * 1'  # 月曜日の0時（UTC）。日本時間では9時
+  workflow_dispatch:
 
-### 3.1 基本的なCI/CDパイプラインの設定
+permissions:
+  contents: read
 
-1. **基本的なワークフローファイルの作成**  
- ```yaml
-   # .github/workflows/ci.yml
-   name: CI/CD Pipeline
-   
-   on:
-     push:
-       branches: [ main, develop ]
-     pull_request:
-       branches: [ main ]
-   
-   jobs:
-     test:
-       runs-on: ubuntu-latest
-       
-       steps:
-       - uses: actions/checkout@v4
-       
-       - name: Setup Node.js
-         uses: actions/setup-node@v4
-         with:
-           node-version: '18'
-           cache: 'npm'
-       
-       - name: Install dependencies
-         run: npm ci
-       
-       - name: Run tests
-         run: npm test
-       
-       - name: Run linting
-         run: npm run lint
-   
-     build:
-       needs: test
-       runs-on: ubuntu-latest
-       
-       steps:
-       - uses: actions/checkout@v4
-       
-       - name: Setup Node.js
-         uses: actions/setup-node@v4
-         with:
-           node-version: '18'
-           cache: 'npm'
-       
-       - name: Install dependencies
-         run: npm ci
-       
-       - name: Build application
-         run: npm run build
-       
-       - name: Upload build artifacts
-         uses: actions/upload-artifact@v4
-         with:
-           name: build-files
-           path: dist/
-   ```
+jobs:
+  health-check:
+    runs-on: ubuntu-latest
 
-2. **Kiroとの統合を考慮したワークフロー**
-   ```yaml
-   # .github/workflows/kiro-integration.yml
-   name: Kiro Integration Tests
-   
-   on:
-     pull_request:
-       branches: [ main, develop ]
-   
-   jobs:
-     kiro-validation:
-       runs-on: ubuntu-latest
-       
-       steps:
-       - uses: actions/checkout@v4
-       
-       - name: Validate Kiro configuration
-         run: |
-           # Kiro設定ファイルの検証
-           if [ -f ".kiro/settings/mcp.json" ]; then
-             echo "Validating MCP configuration..."
-             # JSON形式の検証
-             python -m json.tool .kiro/settings/mcp.json > /dev/null
-           fi
-       
-       - name: Check Steering files
-         run: |
-           # Steeringファイルの存在確認
-           if [ -d ".kiro/steering" ]; then
-             echo "Found Steering files:"
-             find .kiro/steering -name "*.md" -type f
-           fi
-   ```
+    steps:
+      - uses: actions/checkout@v7
 
-### 3.2 自動デプロイメントの設定
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
 
-1. **ステージング環境への自動デプロイ**
-   ```yaml
-   # .github/workflows/deploy-staging.yml
-   name: Deploy to Staging
-   
-   on:
-     push:
-       branches: [ develop ]
-   
-   jobs:
-     deploy:
-       runs-on: ubuntu-latest
-       environment: staging
-       
-       steps:
-       - uses: actions/checkout@v4
-       
-       - name: Deploy to staging
-         run: |
-           # デプロイスクリプトの実行
-           echo "Deploying to staging environment..."
-           # 実際のデプロイコマンドをここに記述
-   ```
+      - name: List outdated packages
+        run: npm outdated || true  # 更新があると終了コード1になるため、表示だけにする
 
-2. **本番環境への手動デプロイ**
-   ```yaml
-   # .github/workflows/deploy-production.yml
-   name: Deploy to Production
-   
-   on:
-     workflow_dispatch:
-       inputs:
-         version:
-           description: 'Version to deploy'
-           required: true
-           default: 'latest'
-   
-   jobs:
-     deploy:
-       runs-on: ubuntu-latest
-       environment: production
-       
-       steps:
-       - uses: actions/checkout@v4
-       
-       - name: Deploy to production
-         run: |
-           echo "Deploying version ${{ github.event.inputs.version }} to production..."
-           # 本番デプロイスクリプト
-   ```
+      - name: Check vulnerabilities
+        run: npm audit --audit-level=high
+```
 
-## 4. チーム開発のワークフロー
+## 5. トラブルシューティング
 
-### 4.1 日常的な開発フロー
+### GitHub Actionsが失敗する
 
-1. **フィーチャー開発の開始**
-   ```bash
-   # 最新のdevelopブランチから開始
-   git checkout develop
-   git pull origin develop
-   
-   # 新しいフィーチャーブランチを作成
-   git checkout -b feature/new-feature
-   ```
+```bash
+gh run list
+gh run view --log-failed
+```
 
-2. **Kiroを使用した開発**
-   ```bash
-   # Kiroでスペック作成
-   # 1. 要件定義
-   # 2. 設計書作成
-   # 3. タスクリスト生成
-   # 4. 実装
-   ```
+`npm ci`が失敗する場合は、`package-lock.json`がコミットされているか確認します。手元では成功するのにCIで失敗する場合は、Node.jsのバージョンと、コミットし忘れたファイルを確認します。
 
-3. **プルリクエストの作成**
-   ```bash
-   # 変更をコミット
-   git add .
-   git commit -m "feat: implement new feature"
-   git push origin feature/new-feature
-   
-   # GitHub CLIでPR作成
-   gh pr create --title "New Feature Implementation" --body "Description of changes"
-   ```
+### プッシュが拒否される
 
-### 4.2 コードレビューのベストプラクティス
+`main`に直接プッシュしている可能性があります。`git branch --show-current`で、作業用のブランチにいるか確認します。
 
-1. **レビュー観点**
-   - コードの品質と可読性
-   - セキュリティの考慮
-   - パフォーマンスへの影響
-   - テストカバレッジ
-   - ドキュメントの更新
+### Kiroの設定が反映されない
 
-2. **Kiroを活用したレビュー**
-   - Kiroにコードレビューを依頼
-   - 改善提案の自動生成
-   - コーディング規約の確認
+[よくある問題](../troubleshooting/common-issues.md)を参照してください。
 
-## 5. 監視とメンテナンス
+## Amazon Q Developerを使っている場合
 
-### 5.1 プロジェクトの健全性監視
+以前の教材では、Amazon Q Developerとの併用を紹介していました。AWSは、Amazon Q DeveloperのIDEプラグインのサポートを2027年4月30日に終了し、Kiroへの移行を案内しています。これから始める場合は、Kiroだけで進めてください。
 
-1. **定期的なチェック項目**
-   - 依存関係の更新状況
-   - セキュリティ脆弱性の確認
-   - パフォーマンスメトリクスの監視
-   - テストカバレッジの維持
-
-2. **自動化された監視**
-   ```yaml
-   # .github/workflows/health-check.yml
-   name: Project Health Check
-   
-   on:
-     schedule:
-       - cron: '0 9 * * 1'  # 毎週月曜日の9時
-   
-   jobs:
-     health-check:
-       runs-on: ubuntu-latest
-       
-       steps:
-       - uses: actions/checkout@v4
-       
-       - name: Check dependencies
-         run: npm audit
-       
-       - name: Check for outdated packages
-         run: npm outdated
-   ```
-
-### 5.2 ドキュメントの維持
-
-1. **README.mdの更新**
-   - プロジェクトの現在の状態を反映
-   - セットアップ手順の最新化
-   - 貢献者ガイドラインの更新
-
-2. **Kiro設定の文書化**
-   - MCP設定の説明
-   - Steeringファイルの使用方法
-   - チーム固有の開発ルール
-
-## 6. トラブルシューティング
-
-### 6.1 よくある問題と解決方法
-
-1. **GitHub Actions の失敗**
-   ```bash
-   # ログの確認方法
-   gh run list
-   gh run view <run-id>
-   
-   # ローカルでのテスト
-   act  # GitHub Actions をローカルで実行するツール
-   ```
-
-2. **Amazon Q Developer の接続問題**
-   - AWS認証情報の確認
-   - 権限設定の見直し
-   - ネットワーク設定の確認
-
-3. **Kiro設定の問題**
-   ```bash
-   # MCP設定の検証
-   python -m json.tool .kiro/settings/mcp.json
-   
-   # Steeringファイルの確認
-   find .kiro/steering -name "*.md" -exec head -5 {} \;
-   ```
-
-### 6.2 パフォーマンス最適化
-
-1. **ビルド時間の短縮**
-   - キャッシュの活用
-   - 並列処理の導入
-   - 不要な処理の削除
-
-2. **リソース使用量の最適化**
-   - メモリ使用量の監視
-   - CPU使用率の最適化
-   - ストレージ容量の管理
+なお、AWS Documentation MCPは公開ドキュメントを調べるためのサーバーです。Amazon Q Developerと接続する機能ではありません。
 
 ## まとめ
 
-このガイドに従って、Kiroを中心としたチーム開発環境を構築することで、効率的で品質の高い開発プロセスを実現できます。重要なポイントは：
+- 手元とCIで同じ検査コマンドを使う
+- `main`への変更は、プルリクエストとレビューを通す
+- Kiroの設定もGitで共有し、コードと同じようにレビューする
+- デプロイは、承認、成功の確認、戻し方を決めてから自動化する
 
-- **段階的な導入**: 一度に全てを導入せず、チームの習熟度に合わせて段階的に機能を追加
-- **継続的な改善**: 定期的にプロセスを見直し、チームに最適化された方法を見つける
-- **ドキュメント化**: 設定や手順を適切に文書化し、チーム全体で共有する
-- **自動化の活用**: 繰り返し作業は可能な限り自動化し、開発に集中できる環境を作る
+次は、[Steeringファイル管理戦略ガイド](steering-management.md)で、チームのルールの管理方法を学びます。
 
-> 📖 **公式ドキュメント**: Kiroの最新機能とチーム開発のベストプラクティスについては [kiro.dev/docs](https://kiro.dev/docs/) を参照してください
-
-次のステップとして、[Steeringファイル管理戦略ガイド](steering-management.md)でチーム開発における設定管理について学習することをお勧めします。
---
--
+---
 
 ## 📚 学習進捗チェック
 
 このセクションを完了したら、以下の項目ができるようになっているか確認してください：
 
-- [ ] GitHubリポジトリの作成とチーム設定ができる
-- [ ] Amazon Q DeveloperとGitHub Actions統合ができる
-- [ ] チーム開発のワークフロー構築ができる
-- [ ] 継続的インテグレーションを活用した開発プロセスを構築できる
-- [ ] 協働開発環境を管理できる
-
----
-
-<div align="center">
-
-| [← 🔀 Git PR](../chapter2/git-pr-workflow.md) | [🏠 目次](../../README.md) | [📁 Steering管理戦略 →](steering-management.md) |
-|:---:|:---:|:---:|
-
-</div>
+- [ ] GitHubリポジトリを作り、`main`ブランチを守る設定ができる
+- [ ] プルリクエストでテストとビルドを自動実行できる
+- [ ] Kiroの設定をチームで共有できる
+- [ ] デプロイを自動化する前に決めることを説明できる
 
 ---
 
@@ -426,3 +398,19 @@
 - [📁 CI/CDテンプレート](../../templates/cicd/)
 - [🛠️ トラブルシューティング](../troubleshooting/common-issues.md)
 - [❓ FAQ](../troubleshooting/faq.md)
+
+<!-- footer:start 自動生成。変更は scripts/update-footers.js -->
+
+---
+
+- **第3章** 1 / 3 ■□□
+- **全体** 11 / 13 ■■■■■■■■■■■□□
+- **読む時間の目安** 約7分（演習を除く）
+
+| 前のページ | 目次 | 次のページ |
+|:---|:---:|---:|
+| [← Git連携とPR](../chapter2/git-pr-workflow.md) | [🏠 目次](../../README.md) | [Steering管理戦略 →](steering-management.md) |
+
+[↑ このページの先頭へ戻る](#チーム開発セットアップガイド)
+
+<!-- footer:end -->

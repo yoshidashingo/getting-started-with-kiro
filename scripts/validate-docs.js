@@ -96,7 +96,7 @@ class DocumentValidator {
             this.validateCodeBlocks(filePath, tokens);
             
         } catch (error) {
-            this.addError(filePath, `ファイル読み込みエラー: ${error.message}`);
+            this.addError(filePath, null, `ファイル読み込みエラー: ${error.message}`);
         }
     }
 

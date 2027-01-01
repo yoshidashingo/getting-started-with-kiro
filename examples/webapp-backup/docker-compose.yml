@@ -1,20 +1,19 @@
-# Docker Compose設定 - 開発環境用
-version: '3.8'
+# Docker Compose設定 - 開発環境用の構成例（Dockerfileとソースコードは含まれていません）
+# .envにPOSTGRES_PASSWORDとJWT_SECRETを設定してから使います。
 
 services:
   # PostgreSQLデータベース
   postgres:
-    image: postgres:15-alpine
+    image: postgres:17-alpine
     container_name: task-app-postgres
     environment:
       POSTGRES_DB: task_management
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?.envに設定してください}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./backend/prisma/init.sql:/docker-entrypoint-initdb.d/init.sql
     networks:
       - task-app-network
     healthcheck:
@@ -27,8 +26,6 @@ services:
   redis:
     image: redis:7-alpine
     container_name: task-app-redis
-    ports:
-      - "6379:6379"
     volumes:
       - redis_data:/data
     networks:
@@ -47,12 +44,12 @@ services:
     container_name: task-app-backend
     environment:
       NODE_ENV: development
-      DATABASE_URL: postgresql://postgres:postgres@postgres:5432/task_management
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432/task_management
       REDIS_URL: redis://redis:6379
-      JWT_SECRET: your-jwt-secret-key
+      JWT_SECRET: ${JWT_SECRET:?.envに設定してください}
       PORT: 8000
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     volumes:
       - ./backend:/app
       - /app/node_modules
@@ -75,7 +72,7 @@ services:
       VITE_API_URL: http://localhost:8000
       VITE_WS_URL: ws://localhost:8000
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     volumes:
       - ./frontend:/app
       - /app/node_modules
@@ -83,21 +80,8 @@ services:
       - backend
     networks:
       - task-app-network
-    command: npm run dev
-
-  # Nginx（リバースプロキシ）
-  nginx:
-    image: nginx:alpine
-    container_name: task-app-nginx
-    ports:
-      - "80:80"
-    volumes:
-      - ./docker/nginx.conf:/etc/nginx/nginx.conf
-    depends_on:
-      - frontend
-      - backend
-    networks:
-      - task-app-network
+    # Viteの既定はlocalhost:5173のため、コンテナの外から届くアドレスとポートを指定する
+    command: npm run dev -- --host 0.0.0.0 --port 3000 --strictPort
 
 volumes:
   postgres_data:

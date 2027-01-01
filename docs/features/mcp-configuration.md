@@ -12,7 +12,7 @@ MCPは、AIモデルが外部のツールやデータソースにアクセスす
 
 **主な特徴:**
 - 🔌 プラグイン形式で機能拡張
-- 🔒 セキュアな通信
+- 🔒 ツールごとに実行を承認できる
 - 🚀 簡単なセットアップ
 - 🌐 豊富なエコシステム
 
@@ -60,7 +60,7 @@ Kiroは2つのレベルでMCP設定を管理します：
 **用途:**
 - 個人的なMCPサーバー
 - 複数プロジェクトで共通の設定
-- 個人の認証情報を含む設定
+- 個人用のサーバー設定（認証情報は環境変数で渡す）
 
 ### 設定のマージ
 
@@ -111,7 +111,7 @@ Kiroは2つのレベルでMCP設定を管理します：
 
 ### uvxとは
 
-`uvx`は、Pythonパッケージマネージャー`uv`に含まれるツールで、MCPサーバーの実行に使用します。
+`uvx`は、Pythonパッケージマネージャー`uv`に含まれるツールで、Pythonで作られたMCPサーバーの実行に使います。Node.jsで作られたサーバーには`npx`を使います。
 
 **重要な特徴:**
 - ✅ パッケージを自動的にダウンロードして実行
@@ -127,8 +127,8 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 # Homebrew
 brew install uv
 
-# pip
-pip install uv
+# Windows (PowerShell)
+# powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"
 
 # インストール確認
 uv --version
@@ -152,9 +152,9 @@ uvx --version
 
 ## 詳細な設定オプション
 
-### command（必須）
+### command（ローカルサーバーで必須）
 
-実行するコマンドを指定します。
+実行するコマンドを指定します。URLで接続するリモートサーバーでは、代わりに`url`と`headers`を書きます。
 
 ```json excerpt
 {
@@ -168,7 +168,7 @@ uvx --version
 - `"npx"`: npm パッケージ
 - カスタムスクリプトのパス
 
-### args（必須）
+### args
 
 コマンドに渡す引数のリストです。
 
@@ -205,16 +205,24 @@ uvx --version
   "env": {
     "FASTMCP_LOG_LEVEL": "ERROR",
     "AWS_DOCUMENTATION_PARTITION": "aws",
-    "API_KEY": "your-api-key"
+    "API_KEY": "${API_KEY}"
   }
 }
 ```
 
-**一般的な環境変数:**
-- `FASTMCP_LOG_LEVEL`: ログレベル（`ERROR`, `WARNING`, `INFO`, `DEBUG`）
-- `AWS_REGION`: AWSリージョン
-- `API_KEY`: APIキー
-- `TIMEOUT`: タイムアウト時間
+使える環境変数はサーバーごとに異なります。サーバーの説明書で確認してください。`FASTMCP_LOG_LEVEL`は、FastMCPで作られたサーバーのログレベルです。
+
+秘密情報は`${API_KEY}`のように書き、値は環境変数で渡します。Kiroの設定で「Mcp Approved Env Vars」を検索し、変数名を許可すると展開されます。
+
+### requestTimeout（オプション）
+
+1回のツール呼び出しを待つ上限を、ミリ秒で指定します。省略すると長時間の呼び出しも待ちます。
+
+```json excerpt
+{
+  "requestTimeout": 30000
+}
+```
 
 ### disabled（オプション）
 
@@ -253,9 +261,19 @@ MCPサーバーの有効/無効を切り替えます。
 ```
 
 **セキュリティ考慮事項:**
-- 読み取り専用のツールは自動承認しても安全
-- 書き込みや実行を伴うツールは慎重に
-- 本番環境では最小限に
+- 最初は空にし、動作を確かめたツールだけを追加する
+- 読み取り専用のツールにも危険はある。取得した文章に悪意のある指示が含まれることや、検索語に含めた社内情報が外部に送られることがある
+- 書き込みや実行を伴うツールは自動承認しない
+
+### disabledTools（オプション）
+
+使わせないツール名のリストです。
+
+```json excerpt
+{
+  "disabledTools": ["create_issue"]
+}
+```
 
 ## 主要なMCPサーバー設定例
 
@@ -288,19 +306,55 @@ MCPサーバーの有効/無効を切り替えます。
 
 **使用例:**
 ```
-Amazon S3のベストプラクティスを教えてください。
+search_documentationを使ってAmazon S3のベストプラクティスを調べ、
+参照したページのURLも教えてください。
 ```
 
 ### Playwright MCP
+
+Node.js 20以上が必要です。
 
 ```json
 {
   "mcpServers": {
     "playwright": {
-      "command": "uvx",
-      "args": ["mcp-server-playwright@latest"],
-      "env": {
-        "FASTMCP_LOG_LEVEL": "ERROR"
+      "command": "npx",
+      "args": ["-y", "@playwright/mcp@latest"],
+      "disabled": false,
+      "autoApprove": []
+    }
+  }
+}
+```
+
+**利用可能なツール:**
+- `browser_navigate`: ページへの移動
+- `browser_snapshot`: ページの構造の取得
+- `browser_click`: 要素のクリック
+- `browser_type`: 文字の入力
+- `browser_take_screenshot`: スクリーンショットの取得
+
+**使用例:**
+```
+http://localhost:3000 をbrowser_navigateで開き、
+ログインフォームの動作を確認してください。
+```
+
+### GitHub MCP
+
+[GitHub公式のリモートサーバー](https://github.com/github/github-mcp-server)に接続します。URLの末尾の`/readonly`は読み取り専用を表します。
+
+1. [fine-grained token](https://github.com/settings/personal-access-tokens/new)を作ります。対象のリポジトリと権限は、必要なものだけに絞ります。
+2. 環境変数`GITHUB_PERSONAL_ACCESS_TOKEN`に設定し、その環境からKiroを起動します。
+3. Kiroの設定「Mcp Approved Env Vars」で、この変数名を許可します。
+
+```json
+{
+  "mcpServers": {
+    "github": {
+      "url": "https://api.githubcopilot.com/mcp/readonly",
+      "headers": {
+        "Authorization": "Bearer ${GITHUB_PERSONAL_ACCESS_TOKEN}"
       },
       "disabled": false,
       "autoApprove": []
@@ -310,44 +364,12 @@ Amazon S3のベストプラクティスを教えてください。
 ```
 
 **利用可能なツール:**
-- `navigate`: ページへの移動
-- `click`: 要素のクリック
-- `fill`: フォーム入力
-- `screenshot`: スクリーンショット取得
-
-**使用例:**
-```
-https://example.com にアクセスして、
-ログインフォームのE2Eテストを作成してください。
-```
-
-### GitHub MCP
-
-```json
-{
-  "mcpServers": {
-    "github": {
-      "command": "uvx",
-      "args": ["mcp-server-github@latest"],
-      "env": {
-        "GITHUB_TOKEN": "${GITHUB_TOKEN}",
-        "FASTMCP_LOG_LEVEL": "ERROR"
-      },
-      "disabled": false,
-      "autoApprove": [
-        "search_repositories",
-        "get_file_contents"
-      ]
-    }
-  }
-}
-```
-
-**利用可能なツール:**
 - `search_repositories`: リポジトリ検索
 - `get_file_contents`: ファイル内容取得
-- `create_issue`: Issue作成
-- `create_pull_request`: PR作成
+
+IssueやPRを作る場合は、URLを`https://api.githubcopilot.com/mcp/`に変え、トークンに書き込み権限を追加します。書き込むツールは自動承認しないでください。
+
+> ⚠️ **パッケージ名に注意**: 似た名前の第三者のパッケージにトークンを渡すと、漏えいする危険があります。必ず公式の説明書に書かれた接続先を使ってください。
 
 ## 複数MCPサーバーの設定
 
@@ -364,45 +386,14 @@ https://example.com にアクセスして、
       }
     },
     "playwright": {
-      "command": "uvx",
-      "args": ["mcp-server-playwright@latest"],
-      "env": {
-        "FASTMCP_LOG_LEVEL": "ERROR"
-      }
+      "command": "npx",
+      "args": ["-y", "@playwright/mcp@latest"]
     },
     "github": {
-      "command": "uvx",
-      "args": ["mcp-server-github@latest"],
-      "env": {
-        "GITHUB_TOKEN": "${GITHUB_TOKEN}"
+      "url": "https://api.githubcopilot.com/mcp/readonly",
+      "headers": {
+        "Authorization": "Bearer ${GITHUB_PERSONAL_ACCESS_TOKEN}"
       }
-    }
-  }
-}
-```
-
-### 環境別設定
-
-```json
-{
-  "mcpServers": {
-    "aws-docs-dev": {
-      "command": "uvx",
-      "args": ["awslabs.aws-documentation-mcp-server@latest"],
-      "env": {
-        "AWS_DOCUMENTATION_PARTITION": "aws",
-        "FASTMCP_LOG_LEVEL": "DEBUG"
-      },
-      "disabled": false
-    },
-    "aws-docs-prod": {
-      "command": "uvx",
-      "args": ["awslabs.aws-documentation-mcp-server@latest"],
-      "env": {
-        "AWS_DOCUMENTATION_PARTITION": "aws",
-        "FASTMCP_LOG_LEVEL": "ERROR"
-      },
-      "disabled": true
     }
   }
 }
@@ -415,71 +406,50 @@ https://example.com にアクセスして、
 MCPサーバーの設定変更は自動的に反映されます：
 
 1. **自動再接続**: 設定ファイル変更時に自動的に再接続
-2. **手動再接続**: MCP Server viewから再接続可能
+2. **手動再接続**: KiroパネルのMCPサーバー一覧から再接続
 3. **Kiro再起動**: 通常は不要
 
-### MCP Server Viewの使用
+### サーバーの状態を確認する
 
-1. **MCP Server Viewを開く**
-   - Kiro機能パネルの「MCP Server」ビューを開く
+KiroパネルのMCPサーバー一覧で、接続状態と利用できるツールを確認できます。エラーの詳細は、出力パネルで「Kiro - MCP Logs」を選ぶと表示されます。
 
-2. **サーバー状態の確認**
-   - 接続状態（接続中/切断中）
-   - 利用可能なツール一覧
-   - エラーメッセージ
+### コマンドパレットから設定ファイルを開く
 
-3. **サーバーの操作**
-   - 再接続
-   - 無効化/有効化
-   - ログの確認
+`Cmd/Ctrl + Shift + P`でコマンドパレットを開き、次のコマンドを実行します。
 
-### コマンドパレットからの操作
+- `Kiro: Open workspace MCP config (JSON)`
+- `Kiro: Open user MCP config (JSON)`
 
-```
-Cmd/Ctrl + Shift + P → "MCP" で検索
-
-利用可能なコマンド:
-- MCP: Reconnect Server
-- MCP: Show Server Logs
-- MCP: Disable Server
-- MCP: Enable Server
-```
+`.kiro/settings/`と`~/.kiro/settings/`は、エージェントからの書き込みが禁止されています。Kiroに頼まず、自分で編集してください。
 
 ## MCPサーバーのテスト
 
-### テストのベストプラクティス
-
-> 💡 **公式推奨**: MCP設定後は、設定ファイルを確認する前に、直接ツールを試すのが推奨されます。
-
 ### 基本的なテスト方法
 
+1. 設定ファイルを保存し、MCPサーバー一覧で接続済みになったことを確認します。
+2. ツール名を挙げて頼みます。
+
 ```
-# ステップ1: MCPサーバーを設定
-.kiro/settings/mcp.json に設定を追加
-
-# ステップ2: 設定確認はスキップして直接テスト
-Kiroのチャットで以下を試す:
-
-「Amazon S3について教えてください」
-
-# ステップ3: 動作確認
-MCPが正常に動作していれば、
-AWS Documentation MCPを使用して情報を取得します
+aws-docsのsearch_documentationを使って、S3のバージョニングを調べてください。
+参照したページのURLも教えてください。
 ```
+
+3. チャットに`search_documentation`の実行が表示され、AWSのドキュメントのURLが返れば成功です。
+
+「S3について教えて」とだけ頼むと、MCPを使わずに学習済みの知識で答えることがあります。回答の内容だけでは、接続できたかどうか判断できません。
 
 ### トラブルシューティング時のテスト
 
-```
+```bash
 # 問題が発生した場合のみ設定を確認
 
 # 1. 設定ファイルの構文確認
-cat .kiro/settings/mcp.json | python -m json.tool
+python3 -m json.tool .kiro/settings/mcp.json
 
-# 2. MCPサーバーの手動実行テスト
+# 2. MCPサーバーの手動実行テスト（入力待ちになれば起動成功。Ctrl+Cで終了）
 uvx awslabs.aws-documentation-mcp-server@latest
 
-# 3. ログの確認
-# MCP Server View → サーバーを選択 → ログを表示
+# 3. 出力パネルの「Kiro - MCP Logs」を確認
 ```
 
 ## トラブルシューティング
@@ -500,13 +470,13 @@ uvx --version
 
 # インストールされていない場合
 curl -LsSf https://astral.sh/uv/install.sh | sh
-source ~/.bashrc  # または ~/.zshrc
+# ターミナルとKiroを開き直す
 
 # 2. MCPサーバーの手動実行テスト
 uvx awslabs.aws-documentation-mcp-server@latest
 
 # 3. 設定ファイルの構文確認
-python -m json.tool .kiro/settings/mcp.json
+python3 -m json.tool .kiro/settings/mcp.json
 ```
 
 ### 問題2: ツールが認識されない
@@ -515,25 +485,12 @@ python -m json.tool .kiro/settings/mcp.json
 
 **解決方法:**
 
-```json excerpt
-// 1. autoApproveリストを確認
-{
-  "autoApprove": [
-    "read_documentation",  // ツール名が正しいか確認
-    "search_documentation"
-  ]
-}
+1. MCPサーバー一覧で、サーバーが接続済みか確認します。
+2. 設定の`disabled`が`true`になっていないか確認します。
+3. `disabledTools`に対象のツールが入っていないか確認します。
+4. 出力パネルの「Kiro - MCP Logs」でエラーを確認します。
 
-// 2. サーバーが有効か確認
-{
-  "disabled": false  // trueになっていないか確認
-}
-
-// 3. MCP Server Viewで状態確認
-// - 接続状態
-// - 利用可能なツール一覧
-// - エラーメッセージ
-```
+`autoApprove`は承認を省くための設定です。空でもツールは認識されます。
 
 ### 問題3: 応答が遅い
 
@@ -541,17 +498,10 @@ python -m json.tool .kiro/settings/mcp.json
 
 **解決方法:**
 
-```json excerpt
-{
-  "env": {
-    // ログレベルを下げる
-    "FASTMCP_LOG_LEVEL": "ERROR",  // DEBUGやINFOから変更
-    
-    // タイムアウトを設定
-    "TIMEOUT": "30000"  // 30秒
-  }
-}
-```
+- 初回はパッケージのダウンロードに時間がかかります。2回目以降も遅いか確かめます。
+- ネットワークやプロキシの状態を確認します。
+- 使っていないサーバーを`disabled: true`にします。
+- 応答を待ち続ける場合は、`requestTimeout`で待ち時間の上限を決めます。すでに短い値を設定していて時間切れになる場合は、値を大きくします。
 
 ### 問題4: 権限エラー
 
@@ -579,6 +529,8 @@ source ~/.zshrc
 
 ### 基本的な構造
 
+[FastMCP](https://gofastmcp.com/)を使う例です。
+
 ```python
 # custom_mcp_server.py
 from fastmcp import FastMCP
@@ -601,11 +553,8 @@ if __name__ == "__main__":
 {
   "mcpServers": {
     "custom-server": {
-      "command": "python",
-      "args": ["/path/to/custom_mcp_server.py"],
-      "env": {
-        "CUSTOM_ENV_VAR": "value"
-      }
+      "command": "uv",
+      "args": ["run", "--with", "fastmcp", "/path/to/custom_mcp_server.py"]
     }
   }
 }
@@ -626,19 +575,17 @@ if __name__ == "__main__":
     }
   }
 }
-
 ```
 
-ユーザー設定（`~/.kiro/settings/mcp.json`）は個人で管理します。例のトークンは自分の環境に合わせて置き換えてください。
+ユーザー設定（`~/.kiro/settings/mcp.json`）は個人で管理します。個人用の設定でも、トークンは直接書かずに環境変数で渡します。
 
 ```json
 {
   "mcpServers": {
     "github": {
-      "command": "uvx",
-      "args": ["mcp-server-github@latest"],
-      "env": {
-        "GITHUB_TOKEN": "ghp_your_personal_token"
+      "url": "https://api.githubcopilot.com/mcp/readonly",
+      "headers": {
+        "Authorization": "Bearer ${GITHUB_PERSONAL_ACCESS_TOKEN}"
       }
     }
   }
@@ -647,7 +594,7 @@ if __name__ == "__main__":
 
 ### 2. セキュリティ
 
-APIキーは実行環境から渡し、読み取り専用ツールを自動承認する場合も対象を明示します。書き込みツールは手動で承認します。
+APIキーは環境変数から渡し、自動承認するツールは名前で指定します。書き込むツールは手動で承認します。次の`secure-mcp-server`は架空の名前です。
 
 ```json
 {
@@ -667,53 +614,14 @@ APIキーは実行環境から渡し、読み取り専用ツールを自動承�
 }
 ```
 
-### 3. パフォーマンス
+### 3. ドキュメント化
 
-対象サーバーが対応している環境変数で、ログレベル、タイムアウト、キャッシュを設定します。
+READMEなどでサーバーの目的と利用可能なツールを説明します。設定ファイルはJSONなので、コメントは書けません。
 
-```json
-{
-  "mcpServers": {
-    "optimized-server": {
-      "command": "uvx",
-      "args": ["mcp-server@latest"],
-      "env": {
-        "FASTMCP_LOG_LEVEL": "ERROR",
-        "TIMEOUT": "10000",
-        "ENABLE_CACHE": "true"
-      }
-    }
-  }
-}
-```
-
-### 4. ドキュメント化
-
-READMEなどでサーバーの目的と利用可能なツールを説明します。次は説明を構造化した記載例です。
-
-```json excerpt
-{
-  "mcpServers": {
-    "documented-server": {
-      // 目的を明記
-      "_comment": "AWS Documentation MCP - AWSサービスの情報取得用",
-      
-      "command": "uvx",
-      "args": ["awslabs.aws-documentation-mcp-server@latest"],
-      "env": {
-        "FASTMCP_LOG_LEVEL": "ERROR"
-      },
-      
-      // 利用可能なツールを記載
-      "_tools": [
-        "read_documentation",
-        "search_documentation",
-        "recommend"
-      ]
-    }
-  }
-}
-```
+| サーバー | 目的 | 必要な準備 |
+|---|---|---|
+| `aws-docs` | AWSのドキュメントを調べる | `uv` |
+| `playwright` | ブラウザで画面を確認する | Node.js 20以上 |
 
 ## まとめ
 
@@ -726,7 +634,7 @@ MCP設定の効果的な活用により：
 
 > 💡 **推奨アプローチ**: まず公式MCPサーバーから始めて、必要に応じてカスタムMCPサーバーを作成することをお勧めします。
 
-> 📖 **公式ドキュメント**: 最新の機能と詳細については [kiro.dev/docs](https://kiro.dev/docs/) を参照してください
+> 📖 **公式ドキュメント**: [MCP](https://kiro.dev/docs/mcp/)、[MCPの安全な使い方](https://kiro.dev/docs/mcp/security/)
 
 ---
 
@@ -738,3 +646,18 @@ MCP設定の効果的な活用により：
 - [🧪 Playwright MCPテスト](../chapter1/playwright-mcp-testing.md)
 - [📁 MCP設定テンプレート](../../templates/mcp/)
 - [🛠️ トラブルシューティング](../troubleshooting/common-issues.md)
+
+<!-- footer:start 自動生成。変更は scripts/update-footers.js -->
+
+---
+
+- **機能リファレンス** 6 / 6 ■■■■■■
+- **読む時間の目安** 約9分（演習を除く）
+
+| 前のページ | 目次 | 次のページ |
+|:---|:---:|---:|
+| [← Hooks](hooks-guide.md) | [🏠 目次](../../README.md) | なし |
+
+[↑ このページの先頭へ戻る](#mcp設定完全ガイド)
+
+<!-- footer:end -->

@@ -10,12 +10,16 @@ Steeringファイルは、Kiroの動作をカスタマイズし、プロジェ�
 
 ```
 .kiro/steering/
-├── always-included.md       # 常に適用
-├── conditional-*.md          # 条件付き適用
-└── manual-*.md              # 手動呼び出し
+├── product.md               # 常に適用
+├── react-components.md      # 対象ファイルを扱うときだけ適用
+└── deployment-procedures.md # 手動で呼び出す
 ```
 
+ファイル名は自由です。適用方法はファイル名ではなく、次のfront matterで決まります。全プロジェクトに適用するファイルは`~/.kiro/steering/`に置きます。
+
 ### Front-matter設定
+
+front matterは、**必ずファイルの1行目から**書きます。前に空行やコメントがあると認識されません。省略すると`inclusion: always`と同じ扱いになります。
 
 ```markdown
 ---
@@ -41,7 +45,6 @@ inclusion: always
 ## プロジェクト概要
 - 名前: タスク管理アプリ
 - 技術スタック: React + Node.js + PostgreSQL
-- 開発期間: 2024年1月〜3月
 ```
 
 **使用シーン:**
@@ -60,8 +63,8 @@ fileMatchPattern: 'src/components/**/*.tsx'
 
 # React コンポーネント開発ガイドライン
 
-このファイルは、src/components/配下の.tsxファイルを
-編集する時のみ適用されます。
+このファイルは、src/components/配下の.tsxファイルが
+チャットのコンテキストに入った時だけ読み込まれます。
 
 ## コンポーネント設計原則
 - 単一責任の原則を遵守
@@ -71,19 +74,14 @@ fileMatchPattern: 'src/components/**/*.tsx'
 
 **fileMatchPattern の書き方:**
 
-```yaml
-# 特定のディレクトリ
-fileMatchPattern: 'src/components/**/*.tsx'
+| 対象 | 書き方 |
+|---|---|
+| 特定のディレクトリ | `fileMatchPattern: 'src/components/**/*.tsx'` |
+| すべてのテストファイル | `fileMatchPattern: '**/*.test.ts'` |
+| 複数の拡張子 | `fileMatchPattern: ['src/**/*.ts', 'src/**/*.tsx']` |
+| ルートの特定のファイル | `fileMatchPattern: 'package.json'` |
 
-# 特定のファイル名パターン
-fileMatchPattern: '*.test.ts'
-
-# 複数の拡張子
-fileMatchPattern: 'src/**/*.{ts,tsx}'
-
-# ルートディレクトリの特定ファイル
-fileMatchPattern: 'package.json'
-```
+`*`で始まるパターンは、YAMLの決まりで引用符が必要です。迷わないように、常に引用符を付けてください。
 
 **使用シーン:**
 - フロントエンド固有のルール
@@ -102,7 +100,7 @@ inclusion: manual
 
 このファイルは、チャットで明示的に参照した時のみ読み込まれます。
 
-使用方法: #Steering deployment-procedures
+使用方法: #deployment-procedures または /deployment-procedures
 
 ## 本番デプロイ手順
 1. テストの実行確認
@@ -118,6 +116,20 @@ inclusion: manual
 - 特殊な操作手順
 - 緊急時の対応マニュアル
 
+### inclusion: auto（Kiroが判断）
+
+```markdown
+---
+inclusion: auto
+name: api-design
+description: REST APIのエンドポイントを追加・変更するときの設計規約
+---
+
+# API設計規約
+```
+
+依頼の内容が`description`に合うとKiroが判断したときに読み込まれます。`name`と`description`は必須です。
+
 ## ファイル参照機能
 
 ### 基本的な使い方
@@ -132,19 +144,24 @@ inclusion: always
 ## OpenAPI仕様
 最新のAPI仕様は以下を参照：
 
-#[[file:../docs/openapi.yaml]]
+#[[file:docs/openapi.yaml]]
 
 この仕様に従ってAPIを実装してください。
 ```
 
-### 相対パスの指定
+### パスの書き方
 
-```markdown
-# Steeringファイルからの相対パス
-#[[file:../docs/api-spec.yaml]]          # 1つ上のdocsフォルダ
-#[[file:../../config/database.yml]]      # 2つ上のconfigフォルダ
-#[[file:./templates/component.tsx]]      # 同じフォルダのtemplatesサブフォルダ
-```
+パスは、Steeringファイルの場所ではなく**ワークスペースのルート**から書きます。
+
+| 参照したいファイル | 書き方 |
+|---|---|
+| `docs/openapi.yaml` | `#[[file:docs/openapi.yaml]]` |
+| `config/database.yml` | `#[[file:config/database.yml]]` |
+| `.kiro/steering/coding-standards.md` | `#[[file:.kiro/steering/coding-standards.md]]` |
+
+`~/.kiro/steering/`に置いたグローバルなファイルでは、`~/.kiro/steering/`からのパスを書きます。
+
+参照したファイルの内容はAIモデルに渡されます。`.env`などの秘密情報を含むファイルは参照しないでください。
 
 ### 複数ファイルの参照
 
@@ -156,16 +173,16 @@ inclusion: always
 # プロジェクト設計ドキュメント
 
 ## アーキテクチャ
-#[[file:../docs/architecture.md]]
+#[[file:docs/architecture.md]]
 
 ## データベース設計
-#[[file:../docs/database-schema.sql]]
+#[[file:docs/database-schema.sql]]
 
 ## API仕様
-#[[file:../docs/openapi.yaml]]
+#[[file:docs/openapi.yaml]]
 
 ## デプロイメント設定
-#[[file:../docker-compose.yml]]
+#[[file:docker-compose.yml]]
 ```
 
 ### 活用シーン
@@ -181,7 +198,7 @@ fileMatchPattern: 'src/api/**/*.ts'
 # API実装ガイド
 
 ## API仕様
-#[[file:../docs/openapi.yaml]]
+#[[file:docs/openapi.yaml]]
 
 上記の仕様に厳密に従って実装してください。
 
@@ -202,7 +219,7 @@ fileMatchPattern: 'src/graphql/**/*.ts'
 # GraphQL実装ガイド
 
 ## スキーマ定義
-#[[file:../schema/schema.graphql]]
+#[[file:schema/schema.graphql]]
 
 ## 実装ガイドライン
 - リゾルバーはスキーマと完全一致
@@ -220,13 +237,13 @@ inclusion: always
 # 環境設定ガイド
 
 ## 開発環境設定
-#[[file:../.env.example]]
+#[[file:.env.example]]
 
 ## Docker設定
-#[[file:../docker-compose.yml]]
+#[[file:docker-compose.yml]]
 
 ## CI/CD設定
-#[[file:../.github/workflows/ci.yml]]
+#[[file:.github/workflows/ci.yml]]
 
 これらの設定ファイルを参考に、
 環境に応じた適切な設定を行ってください。
@@ -238,22 +255,15 @@ inclusion: always
 
 ```
 .kiro/steering/
-├── 00-project-basics.md          # 最優先（常に適用）
-├── 10-coding-standards.md        # コーディング規約
-├── 20-security-guidelines.md     # セキュリティ
-├── 30-frontend-rules.md          # フロントエンド（条件付き）
-├── 31-backend-rules.md           # バックエンド（条件付き）
-├── 40-testing-guidelines.md      # テスト
-└── 90-deployment-procedures.md   # デプロイ（手動）
+├── project-basics.md          # プロジェクトの基本情報（常に適用）
+├── coding-standards.md        # コーディング規約（常に適用）
+├── frontend-rules.md          # フロントエンド（対象ファイルのみ）
+├── backend-rules.md           # バックエンド（対象ファイルのみ）
+├── testing-guidelines.md      # テスト（対象ファイルのみ）
+└── deployment-procedures.md   # デプロイ（手動）
 ```
 
-**命名規則:**
-- 数字プレフィックスで優先順位を示す
-- 00-09: 最優先（プロジェクト基本情報）
-- 10-29: 一般的なルール
-- 30-39: 技術スタック固有
-- 40-89: 特定の用途
-- 90-99: 手動呼び出し用
+ファイル名の番号や`priority`のような項目で優先順位を付ける機能はありません。内容が矛盾しないように、1つのルールは1つのファイルにだけ書きます。ワークスペースとグローバルが矛盾した場合は、ワークスペースが優先されます。
 
 ### パターン2: 環境別Steering
 
@@ -268,21 +278,21 @@ inclusion: always
 環境変数 NODE_ENV を確認してください。
 
 ## 開発環境 (development)
-#[[file:../config/development.yml]]
+#[[file:config/development.yml]]
 
 - デバッグログを有効化
 - ホットリロードを使用
 - モックAPIを利用可能
 
 ## ステージング環境 (staging)
-#[[file:../config/staging.yml]]
+#[[file:config/staging.yml]]
 
 - 本番に近い設定
 - パフォーマンス監視を有効化
 - E2Eテストを実行
 
 ## 本番環境 (production)
-#[[file:../config/production.yml]]
+#[[file:config/production.yml]]
 
 - エラーログのみ出力
 - セキュリティヘッダーを強化
@@ -306,7 +316,7 @@ inclusion: manual
 
 # フロントエンド開発者向けガイド
 
-使用方法: #Steering role-frontend-developer
+使用方法: #role-frontend-developer または /role-frontend-developer
 
 ## 担当範囲
 - React コンポーネントの実装
@@ -314,13 +324,13 @@ inclusion: manual
 - フロントエンドテストの作成
 
 ## 使用技術
-#[[file:../docs/frontend-stack.md]]
+#[[file:docs/frontend-stack.md]]
 
 ## コーディング規約
-#[[file:./coding-standards.md]]
+#[[file:.kiro/steering/coding-standards.md]]
 
 ## デザインシステム
-#[[file:../design-system/guidelines.md]]
+#[[file:design-system/guidelines.md]]
 ```
 
 ### パターン4: 機能別Steering
@@ -340,7 +350,7 @@ fileMatchPattern: 'src/features/authentication/**/*'
 - CSRF対策を必ず実装
 
 ## API仕様
-#[[file:../docs/auth-api-spec.yaml]]
+#[[file:docs/auth-api-spec.yaml]]
 
 ## テスト要件
 - 全ての認証フローをテスト
@@ -348,42 +358,39 @@ fileMatchPattern: 'src/features/authentication/**/*'
 - エッジケースのテスト
 
 ## 参考実装
-#[[file:./examples/auth-implementation.ts]]
+#[[file:docs/examples/auth-implementation.ts]]
 ```
 
 ## 動的コンテンツの生成
 
 ### スクリプトによる生成
 
+`jq`が必要です。`scripts/generate-steering.sh`として保存します。
+
 ```bash
 #!/bin/bash
-# generate-steering.sh
+# scripts/generate-steering.sh
+
+set -euo pipefail
 
 # プロジェクト情報を収集
 PROJECT_NAME=$(jq -r '.name' package.json)
 VERSION=$(jq -r '.version' package.json)
-DEPENDENCIES=$(jq -r '.dependencies | keys | join(", ")' package.json)
+DEPENDENCIES=$(jq -r '.dependencies // {} | keys | join(", ")' package.json)
 
 # Steeringファイルを生成
-cat > .kiro/steering/00-project-info.md << EOF
+mkdir -p .kiro/steering
+cat > .kiro/steering/project-info.md << EOF
 ---
 inclusion: always
 ---
 
 # プロジェクト情報（自動生成）
 
-最終更新: $(date '+%Y-%m-%d %H:%M:%S')
-
 ## 基本情報
 - プロジェクト名: ${PROJECT_NAME}
 - バージョン: ${VERSION}
 - 依存関係: ${DEPENDENCIES}
-
-## 最近の変更
-$(git log --oneline -5)
-
-## アクティブなブランチ
-$(git branch --show-current)
 EOF
 
 echo "Steeringファイルを生成しました"
@@ -400,14 +407,17 @@ on:
     branches: [ main ]
     paths:
       - 'package.json'
-      - 'docs/**'
+      - 'scripts/generate-steering.sh'
+
+permissions:
+  contents: write
 
 jobs:
   update-steering:
     runs-on: ubuntu-latest
     
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
     
     - name: Generate project info
       run: |
@@ -416,11 +426,17 @@ jobs:
     - name: Commit changes
       run: |
         git config user.name "GitHub Actions"
-        git config user.email "actions@github.com"
-        git add .kiro/steering/
-        git commit -m "chore: update steering files" || echo "No changes"
+        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+        git add .kiro/steering/project-info.md
+        if git diff --cached --quiet; then
+          echo "No changes"
+          exit 0
+        fi
+        git commit -m "chore: update steering files"
         git push
 ```
+
+mainへの直接のpushを禁止しているリポジトリでは、最後の`git push`が失敗します。その場合は、ブランチを作ってプルリクエストを出す形に変えてください。
 
 ## ベストプラクティス
 
@@ -429,22 +445,23 @@ jobs:
 ```
 # 良い例
 .kiro/steering/
-├── 00-project-basics.md
-├── 10-coding-standards-typescript.md
-├── 20-security-authentication.md
-├── 30-frontend-react-components.md
+├── project-basics.md
+├── coding-standards-typescript.md
+├── security-authentication.md
+└── frontend-react-components.md
 
 # 悪い例
 .kiro/steering/
 ├── file1.md
 ├── rules.md
-├── stuff.md
+└── stuff.md
 ```
 
 ### 2. 適切な粒度
 
+良い例は、対象を絞った短いファイルです。
+
 ```markdown
-# 良い例: 適切な粒度
 ---
 inclusion: fileMatch
 fileMatchPattern: 'src/components/**/*.tsx'
@@ -459,38 +476,21 @@ fileMatchPattern: 'src/components/**/*.tsx'
 ## ファイル構造
 - 1ファイル1コンポーネント
 - 関連するスタイルは同じフォルダ
-
-# 悪い例: 粒度が粗すぎる
----
-inclusion: always
----
-
-# 全ての開発ルール
-
-（100ページ以上の内容）
 ```
+
+悪い例は、`inclusion: always`のファイル1つに、全員向けのルール、手順書、仕様書をすべて書くことです。毎回読み込まれ、必要なルールが埋もれます。
 
 ### 3. バージョン管理
 
-```markdown
----
-inclusion: always
----
+変更の履歴はGitに残します。ファイルの中に変更履歴を書くと、毎回AIに渡す量が増えます。
 
-# コーディング規約
-
-バージョン: 2.1.0
-最終更新: 2024-01-15
-
-## 変更履歴
-- v2.1.0 (2024-01-15): TypeScript 5.0対応
-- v2.0.0 (2023-12-01): ESLint設定の大幅変更
-- v1.0.0 (2023-10-01): 初版
+```bash
+git log --oneline -- .kiro/steering/
 ```
 
 ### 4. 例示の活用
 
-```markdown
+````markdown
 ---
 inclusion: fileMatch
 fileMatchPattern: 'src/api/**/*.ts'
@@ -523,7 +523,7 @@ try {
 const user = await userService.getUser(id);
 res.json(user);  // エラーハンドリングなし
 ```
-```
+````
 
 ## トラブルシューティング
 
@@ -538,91 +538,48 @@ ls -la .kiro/steering/
 # 2. Front-matterの構文確認
 head -5 .kiro/steering/your-file.md
 
-# 3. YAMLの妥当性確認
-python -c "import yaml; yaml.safe_load(open('.kiro/steering/your-file.md').read().split('---')[1])"
 ```
 
 **よくある間違い:**
 
-```markdown
-# 間違い1: Front-matterの区切りが不正
---
-inclusion: always
---
+| 間違い | 正しい書き方 |
+|---|---|
+| front matterの前に空行、見出し、コメントがある | 1行目を`---`にする |
+| 区切りが`--` | `---`（ハイフン3つ） |
+| `fileMatchPattern: **/*.ts` | `fileMatchPattern: '**/*.ts'` |
+| `inclusion: filematch` | `inclusion: fileMatch` |
 
-# 正しい
----
-inclusion: always
----
-
-# 間違い2: fileMatchPatternにクォートがない
----
-inclusion: fileMatch
-fileMatchPattern: src/**/*.ts
----
-
-# 正しい
----
-inclusion: fileMatch
-fileMatchPattern: 'src/**/*.ts'
----
-```
+`fileMatch`のファイルは、対象のファイルを`#file`で渡してから適用を確かめます。
 
 ### 問題2: ファイル参照が解決されない
 
 **確認項目:**
 
 ```bash
-# 1. 参照ファイルの存在確認
+# ワークスペースのルートで実行し、参照に書いたパスのファイルがあるか確認
 ls -la docs/openapi.yaml
-
-# 2. 相対パスの確認
-# Steeringファイルの場所: .kiro/steering/api-guide.md
-# 参照ファイルの場所: docs/openapi.yaml
-# 正しい相対パス: ../../docs/openapi.yaml
-
-# 3. パスの検証
-realpath .kiro/steering/api-guide.md
-realpath docs/openapi.yaml
 ```
 
 ### 問題3: パフォーマンスが低下
 
 **原因と対策:**
 
-```markdown
-# 原因1: Steeringファイルが大きすぎる
-# 対策: ファイルを分割
-
-# 原因2: 参照ファイルが大きすぎる
-# 対策: 必要な部分のみを抽出
-
-# 原因3: 常に適用されるファイルが多すぎる
-# 対策: 条件付き適用に変更
-
----
-# 変更前
-inclusion: always
----
-
-# 変更後
-inclusion: fileMatch
-fileMatchPattern: 'src/specific/**/*.ts'
----
-```
+- ファイルが大きい場合は分割する
+- 参照しているファイルが大きい場合は、必要な部分だけを別ファイルに抜き出す
+- 常に適用するファイルが多い場合は、`fileMatch`や`manual`に変える
 
 ## まとめ
 
 Steering高度な使用方法により：
 
-1. **柔軟な設定管理**: 3つのinclusionモードの使い分け
+1. **柔軟な設定管理**: 4つのinclusionモードの使い分け
 2. **効率的な情報共有**: ファイル参照機能の活用
-3. **保守性の向上**: 階層的で明確な構造
+3. **保守性の向上**: 目的ごとに分けた構造
 4. **チーム開発の促進**: 役割別・機能別の設定
 
 > 💡 **推奨アプローチ**: シンプルな構成から始めて、必要に応じて段階的に高度な機能を追加していくことをお勧めします。
 
-> 📖 **公式ドキュメント**: 最新の機能と詳細については [kiro.dev/docs](https://kiro.dev/docs/) を参照してください
+> 📖 **公式ドキュメント**: [Steering](https://kiro.dev/docs/steering/)
 
 ---
 
@@ -633,3 +590,18 @@ Steering高度な使用方法により：
 - [📁 Steering管理戦略](../chapter3/steering-management.md)
 - [📁 Steeringテンプレート](../../templates/steering/)
 - [🛠️ トラブルシューティング](../troubleshooting/common-issues.md)
+
+<!-- footer:start 自動生成。変更は scripts/update-footers.js -->
+
+---
+
+- **機能リファレンス** 4 / 6 ■■■■□□
+- **読む時間の目安** 約6分（演習を除く）
+
+| 前のページ | 目次 | 次のページ |
+|:---|:---:|---:|
+| [← Specs](specs-workflow.md) | [🏠 目次](../../README.md) | [Hooks →](hooks-guide.md) |
+
+[↑ このページの先頭へ戻る](#steering高度な使用方法ガイド)
+
+<!-- footer:end -->

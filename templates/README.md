@@ -7,16 +7,16 @@
 ### MCP設定
 - [`mcp/`](mcp/) - Model Context Protocol設定テンプレート
   - AWS Documentation MCP
-  - GitHub MCP
+  - GitHub MCP（読み取り専用）
   - Playwright MCP
   - カスタムMCP設定例
 
 ### Steeringファイル
 - [`steering/`](steering/) - プロジェクト固有のガイドライン
   - プロジェクト基本原則
-  - コーディング規約
-  - アーキテクチャガイド
-  - セキュリティガイドライン
+  - 常に適用する規約
+  - 対象ファイルを絞った規約
+  - 必要なときだけ呼び出す手順書
 
 ### CI/CD設定
 - [基本のGitHub Actions](cicd/github-actions/basic-ci.yml) と[導入方法](cicd/)
@@ -59,25 +59,11 @@ ls -la .kiro/steering/
 
 ### チーム規模別推奨設定
 
-#### 個人開発
-- 基本的なMCP設定
-- シンプルなSteering設定
-- 軽量なCI/CD設定
+どの規模でも、最小の構成から始めて必要なものだけを足します。
 
-#### 小規模チーム（2-5人）
-- 標準的なMCP設定
-- チーム共通のSteering設定
-- 基本的なCI/CD + レビュー設定
-
-#### 中規模チーム（6-20人）
-- 拡張MCP設定
-- 役割別Steering設定
-- 包括的なCI/CD + 品質ゲート
-
-#### 大規模チーム（20人以上）
-- エンタープライズMCP設定
-- 部門別Steering設定
-- 高度なCI/CD + セキュリティ設定
+- **個人開発**: `basic-mcp.json`と`project-basics.md`
+- **小規模チーム**: 上に加えて、`conditional-template.md`と`basic-ci.yml`をリポジトリで共有
+- **それ以上**: 変更の承認者を決め、対象ファイルごとにSteeringを分割
 
 ## 🔧 カスタマイズガイド
 
@@ -99,18 +85,22 @@ ls -la .kiro/steering/
 
 ### 一括置換スクリプト
 
+実行前にGitでコミットしておくと、`git diff`で置換結果を確認できます。
+
 ```bash
 #!/bin/bash
 # setup-templates.sh
 
-PROJECT_NAME="my-awesome-project"
-TEAM_NAME="awesome-team"
-REPOSITORY_URL="https://github.com/user/repo"
+export PROJECT_NAME="my-awesome-project"
+export TEAM_NAME="awesome-team"
+export REPOSITORY_URL="https://github.com/user/repo"
 
-# プレースホルダーを一括置換
-find .kiro/ -type f -name "*.md" -o -name "*.json" | xargs sed -i "s/\[PROJECT_NAME\]/$PROJECT_NAME/g"
-find .kiro/ -type f -name "*.md" -o -name "*.json" | xargs sed -i "s/\[TEAM_NAME\]/$TEAM_NAME/g"
-find .kiro/ -type f -name "*.md" -o -name "*.json" | xargs sed -i "s|\[REPOSITORY_URL\]|$REPOSITORY_URL|g"
+# プレースホルダーを一括置換（macOSとLinuxで同じように動く）
+find .kiro -type f \( -name "*.md" -o -name "*.json" \) -exec perl -pi -e '
+  s/\[PROJECT_NAME\]/$ENV{PROJECT_NAME}/g;
+  s/\[TEAM_NAME\]/$ENV{TEAM_NAME}/g;
+  s/\[REPOSITORY_URL\]/$ENV{REPOSITORY_URL}/g;
+' {} +
 ```
 
 ## 📚 詳細ドキュメント
@@ -120,7 +110,7 @@ find .kiro/ -type f -name "*.md" -o -name "*.json" | xargs sed -i "s|\[REPOSITOR
 - [MCP設定ガイド](mcp/README.md)
 - [Steeringファイルガイド](steering/README.md)
 - [CI/CD設定ガイド](cicd/README.md)
-- [Webアプリのセットアップ例](../examples/webapp-backup/README.md#セットアップ手順)
+- [Webアプリの設計・設定例](../examples/webapp-backup/README.md)
 
 ## 🤝 貢献
 

@@ -2,7 +2,7 @@
 
 ## 概要
 
-**Specs（スペック）**は、複雑な機能を体系的に開発するためのKiroの構造化されたワークフローです。要件定義、設計、タスク実装の3段階を経て、反復的に改善しながら高品質なソフトウェアを開発できます。
+**Specs（スペック）**は、複雑な機能を体系的に開発するためのKiroの構造化されたワークフローです。要件定義、設計、タスクの3段階で文書を作り、確認しながら実装に進みます。
 
 ## Specsの基本概念
 
@@ -20,6 +20,17 @@ Specsを使うと：
 - ✅ 段階的なレビューで手戻りを削減
 - ✅ チーム全体での認識統一
 
+### Specsの種類
+
+| 種類 | 向いている場面 |
+|---|---|
+| Requirements-First | 作りたい動作が決まっている（このページで説明） |
+| Design-First | 使う技術や構成が先に決まっている |
+| Bugfix Spec | 不具合の原因と修正方法を整理したい |
+| Quick Spec | 内容がはっきりしていて、段階ごとの承認を省きたい。確認の質問に答えると3つの文書が続けて作られる |
+
+初めてのときは、各段階で内容を確認できるRequirements-Firstを使ってください。
+
 ### Specsの3段階
 
 ```mermaid
@@ -32,15 +43,15 @@ stateDiagram-v2
     
     Requirements --> ReviewReq : 要件完成
     ReviewReq --> Requirements : フィードバック
-    ReviewReq --> Design : 明示的な承認
+    ReviewReq --> Design : 承認
     
     Design --> ReviewDesign : 設計完成
     ReviewDesign --> Design : フィードバック
-    ReviewDesign --> Tasks : 明示的な承認
+    ReviewDesign --> Tasks : 承認
     
     Tasks --> ReviewTasks : タスクリスト完成
     ReviewTasks --> Tasks : フィードバック
-    ReviewTasks --> [*] : 明示的な承認・実装開始
+    ReviewTasks --> [*] : 承認・実装開始
 ```
 
 ## 第1段階: 要件定義（Requirements）
@@ -69,9 +80,9 @@ As a [role], I want [feature], so that [benefit]
 
 #### Acceptance Criteria
 
-1. WHEN [event] THEN [system] SHALL [response]
-2. IF [precondition] THEN [system] SHALL [response]
-3. WHEN [event] AND [condition] THEN [system] SHALL [response]
+1. WHEN [event] THE SYSTEM SHALL [response]
+2. IF [unwanted condition] THEN THE SYSTEM SHALL [response]
+3. WHILE [state] THE SYSTEM SHALL [response]
 
 ### Requirement 2
 ...
@@ -79,7 +90,7 @@ As a [role], I want [feature], so that [benefit]
 
 ### EARS形式の詳細
 
-**EARS (Easy Approach to Requirements Syntax)** は、要件を明確に記述するための構文です。
+**EARS (Easy Approach to Requirements Syntax)** は、要件を明確に記述するための構文です。日本語で書く場合も、「いつ」「何が」「どうする」が1文で分かるようにします。
 
 #### 基本パターン
 
@@ -87,14 +98,14 @@ As a [role], I want [feature], so that [benefit]
    ```
    The system SHALL [action]
    
-   例: The system SHALL encrypt all user passwords
+   例: The system SHALL store all user passwords as salted hashes
    ```
 
 2. **Event-driven (イベント駆動)**
    ```
-   WHEN [trigger] THEN the system SHALL [response]
+   WHEN [trigger] the system SHALL [response]
    
-   例: WHEN a user clicks the submit button THEN the system SHALL validate the form
+   例: WHEN a user clicks the submit button the system SHALL validate the form
    ```
 
 3. **State-driven (状態駆動)**
@@ -108,7 +119,7 @@ As a [role], I want [feature], so that [benefit]
    ```
    WHERE [feature is included] the system SHALL [action]
    
-   例: WHERE premium subscription is active the system SHALL enable advanced features
+   例: WHERE two-factor authentication is included the system SHALL request a one-time code
    ```
 
 5. **Unwanted (望ましくない動作)**
@@ -157,14 +168,14 @@ Kiroが要件を生成したら、以下の観点でレビュー：
 4. パスワード強度の要件
 ```
 
-#### ステップ4: 明示的な承認
+#### ステップ4: 承認して次へ進む
 
 ```
 要件を確認しました。承認します。
 設計フェーズに進んでください。
 ```
 
-> ⚠️ **重要**: 「はい」「承認」「良いです」などの明示的な承認が必要です。曖昧な返答では次の段階に進みません。
+> ⚠️ **重要**: 承認する前に、必ず`requirements.md`を自分で読んでください。画面に次へ進むボタンがある場合は、ボタンでも進めます。
 
 ### 要件定義のベストプラクティス
 
@@ -175,7 +186,7 @@ Kiroが要件を生成したら、以下の観点でレビュー：
 The system SHALL be fast
 
 # 良い例
-WHEN a user submits a search query THEN the system SHALL return results within 2 seconds for 95% of requests
+WHEN a user submits a search query the system SHALL return results within 2 seconds for 95% of requests
 ```
 
 #### 2. 優先順位の明確化
@@ -197,8 +208,8 @@ WHEN a user submits a search query THEN the system SHALL return results within 2
 ## Constraints
 
 ### Technical Constraints
-- Must support browsers: Chrome 90+, Firefox 88+, Safari 14+
-- Must work on mobile devices (iOS 14+, Android 10+)
+- Must support the latest two versions of Chrome, Firefox, Safari, and Edge
+- Must work on mobile devices
 - Must integrate with existing OAuth2 provider
 
 ### Business Constraints
@@ -288,7 +299,7 @@ WHEN a user submits a search query THEN the system SHALL return results within 2
 4. セキュリティにCSRF対策を追加
 ```
 
-#### ステップ4: 明示的な承認
+#### ステップ4: 承認して次へ進む
 
 ```
 設計を承認します。
@@ -299,7 +310,7 @@ WHEN a user submits a search query THEN the system SHALL return results within 2
 
 #### 1. 図解の活用
 
-```markdown
+````markdown
 ## System Architecture
 
 ```mermaid
@@ -314,11 +325,11 @@ graph TD
     E --> H[Redis Cache]
     E --> I[Message Queue]
 ```
-```
+````
 
 #### 2. 具体的なコード例
 
-```markdown
+````markdown
 ## Authentication Flow
 
 ```typescript
@@ -335,7 +346,7 @@ class JWTAuthService implements AuthService {
   }
 }
 ```
-```
+````
 
 #### 3. トレードオフの明記
 
@@ -401,7 +412,7 @@ class JWTAuthService implements AuthService {
 
 #### 階層構造
 
-- **最大2レベル**: 親タスクとサブタスク
+- **階層**: 親タスクとサブタスク
 - **番号付け**: 1, 1.1, 1.2, 2, 2.1...
 - **チェックボックス**: 進捗管理
 
@@ -420,7 +431,7 @@ class JWTAuthService implements AuthService {
   - _Requirements: 2.1_
 ```
 
-> 💡 **オプションタスクの扱い**: `*`マークのタスクはMVP開発時にスキップ可能です。コア機能に集中したい場合に活用します。
+> 💡 **オプションタスクの扱い**: `*`マークのタスクは省略できます。テストがオプションになっている場合、省略すると動作を確かめる手段が減ります。学習中と本番用のコードでは、テストも実行することをお勧めします。
 
 #### 要件参照
 
@@ -442,7 +453,7 @@ class JWTAuthService implements AuthService {
 設計に基づいてタスクリストを作成してください。
 
 要件:
-- 各タスクは1-3日で完了可能な単位
+- 各タスクは、1回で変更内容を確認できる大きさ
 - テスト駆動開発を推奨
 - 段階的にリリース可能な構成
 - 依存関係を明確に
@@ -473,7 +484,7 @@ class JWTAuthService implements AuthService {
 3. E2Eテストのタスクを追加してください
 ```
 
-#### ステップ4: 明示的な承認
+#### ステップ4: 承認して次へ進む
 
 ```
 タスクリストを承認します。
@@ -487,7 +498,7 @@ class JWTAuthService implements AuthService {
 1. `tasks.md`ファイルを開く
 2. 各タスクの横にある「Start task」ボタンをクリック
 3. Kiroが1つのタスクを実装
-4. 完了後、次のタスクへ進む
+4. 変更内容とテストの結果を確認し、次のタスクへ進む
 
 #### 方法2: チャットで指定
 
@@ -501,6 +512,8 @@ class JWTAuthService implements AuthService {
 タスク2（データモデルの実装）の
 全サブタスクを順番に実装してください。
 ```
+
+「Run all Tasks」を使うと、すべてのタスクを続けて実行できます。依存関係のないタスクは並行して進みます。変更が多くなるため、事前にGitでコミットしておきます。
 
 ### タスク実装のベストプラクティス
 
@@ -603,20 +616,13 @@ graph LR
 
 ### 問題1: 承認しても次に進まない
 
-**原因**: 曖昧な承認表現
+**解決方法**: 画面に次へ進むボタンがあれば押します。なければ、次に作ってほしいファイルを具体的に伝えます。
 
-**解決方法**:
 ```
-# 曖昧な表現（NG）
-「いいと思います」
-「概ね問題ないです」
-「進めてください」
+要件を承認します。design.mdを作成してください。
+```
 
-# 明示的な承認（OK）
-「承認します」
-「はい、承認します」
-「良いです。次に進んでください」
-```
+Kiroから質問が出ている場合は、先に答えます。
 
 ### 問題2: 生成された内容が期待と異なる
 
@@ -679,6 +685,8 @@ graph LR
 requirements.mdに追加要件を記載してください。
 ```
 
+要件を変えたら、design.mdとtasks.mdも合わせて更新します。
+
 ### 2. Specの分割
 
 ```
@@ -713,11 +721,11 @@ Specsワークフローの効果的な活用により：
 2. **体系的な設計**: 包括的な設計ドキュメント
 3. **実装可能なタスク**: 小さく管理しやすいタスク分割
 4. **反復的改善**: 各段階でのレビューとフィードバック
-5. **品質保証**: 段階的な検証による高品質な実装
+5. **段階的な検証**: タスクごとに動作を確認
 
-> 💡 **成功の鍵**: 各段階で明示的な承認を行い、急がず丁寧にレビューすることが重要です。
+> 💡 **成功の鍵**: 各段階の文書を自分で読み、直したい点を伝えてから次へ進みます。
 
-> 📖 **公式ドキュメント**: 最新の機能と詳細については [kiro.dev/docs](https://kiro.dev/docs/) を参照してください
+> 📖 **公式ドキュメント**: [Specs](https://kiro.dev/docs/specs/)
 
 ---
 
@@ -728,3 +736,18 @@ Specsワークフローの効果的な活用により：
 - [🎮 テトリス作成チュートリアル](../chapter1/tetris-tutorial.md)
 - [🚀 本格的なアプリ開発](../chapter2/design-review-implementation.md)
 - [🛠️ トラブルシューティング](../troubleshooting/common-issues.md)
+
+<!-- footer:start 自動生成。変更は scripts/update-footers.js -->
+
+---
+
+- **機能リファレンス** 3 / 6 ■■■□□□
+- **読む時間の目安** 約6分（演習を除く）
+
+| 前のページ | 目次 | 次のページ |
+|:---|:---:|---:|
+| [← Chat Context](chat-context.md) | [🏠 目次](../../README.md) | [Steering →](steering-advanced.md) |
+
+[↑ このページの先頭へ戻る](#specsワークフロー完全ガイド)
+
+<!-- footer:end -->

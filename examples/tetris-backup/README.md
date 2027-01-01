@@ -42,7 +42,7 @@
 ## ファイル構成
 
 ```
-tetris/
+tetris-backup/
 ├── index.html      # メインHTMLファイル
 ├── style.css       # スタイルシート
 ├── script.js       # ゲームロジック
@@ -53,22 +53,18 @@ tetris/
 
 ### 1. ローカルサーバーでの実行
 
-#### Python を使用する場合
+#### Python（推奨）
 ```bash
-# Python 3の場合
-python -m http.server 8000
+# macOS / Linux
+python3 -m http.server 8000 --bind 127.0.0.1
 
-# Python 2の場合
-python -m SimpleHTTPServer 8000
+# Windows
+py -m http.server 8000 --bind 127.0.0.1
 ```
 
-#### Node.js を使用する場合
+#### Node.js
 ```bash
-# http-serverをインストール（初回のみ）
-npm install -g http-server
-
-# サーバー起動
-http-server
+npx http-server -a 127.0.0.1 -p 8000
 ```
 
 #### Live Server（VS Code拡張）を使用する場合
