@@ -602,7 +602,7 @@ export const errorHandler = (
 ```typescript
 // src/components/__tests__/Button.test.tsx
 import { render, screen, fireEvent } from '@testing-library/react';
-import { Button } from '../Button';
+import { Button } from '../common/Button';
 
 describe('Button Component', () => {
   test('renders button with correct text', () => {
@@ -708,7 +708,8 @@ const createTaskSchema = Joi.object({
 
 const registerSchema = Joi.object({
   email: Joi.string().email().required(),
-  password: Joi.string().min(8).pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/).required(),
+  // bcrypt は先頭 72 バイトしか使わないので、超える入力は拒否する
+  password: Joi.string().min(8).max(72, 'utf8').pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/).required(),
   firstName: Joi.string().min(1).max(100).required(),
   lastName: Joi.string().min(1).max(100).required()
 });
