@@ -3,3 +3,6 @@
 
 # macOS
 .DS_Store
+
+# npmで復元する依存関係
+node_modules/
