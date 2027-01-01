@@ -1,6 +1,8 @@
 # AWS ECSへの手動デプロイの構成例
 # このディレクトリにはソースコード、Dockerfile、インフラ定義がないため、そのままでは動きません。
 # 実行するとAWSの料金が発生します。GitHub Environmentsに承認者と環境別のsecretsを設定してから使います。
+# 非公開リポジトリで承認者を必須にするには、GitHub Enterpriseが必要です。
+# SLACK_WEBHOOK_URLだけは、リポジトリのsecretsに設定します（通知ジョブはenvironmentを使わないため）。
 # environmentを指定したジョブは、承認が必要な環境ではジョブごとに承認を待ちます。
 name: Deploy to AWS
 
@@ -275,7 +277,7 @@ jobs:
   notify:
     name: Notify Result
     runs-on: ubuntu-latest
-    needs: [verify-ci, build-and-push, migrate-database, deploy-backend, deploy-frontend, health-check]
+    needs: [verify-ci, build-and-push, migrate-database, deploy-backend, deploy-frontend, health-check, invalidate-cache]
     if: always()
 
     steps:

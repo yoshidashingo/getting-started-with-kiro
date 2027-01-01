@@ -338,6 +338,11 @@ on:
   pull_request:
     branches: [ main ]
 
+# 同じブランチの実行を1つずつ進め、古い版が後からデプロイされるのを防ぐ
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
 
@@ -439,6 +444,8 @@ jobs:
         aws ecs update-service --cluster staging --service task-app --force-new-deployment
         aws ecs wait services-stable --cluster staging --services task-app
 ```
+
+この例は、`staging`タグを毎回上書きする簡単な構成です。古い実行を「Re-run」すると、古い版がデプロイされます。
 
 本番へのデプロイは、この例に含めていません。実際の処理を書かずに成功と表示するジョブを置くと、デプロイされていないことに気付けないためです。本番では、承認の手順、コミットごとに異なるイメージのタグ、失敗時の戻し方を決めてから追加します。
 

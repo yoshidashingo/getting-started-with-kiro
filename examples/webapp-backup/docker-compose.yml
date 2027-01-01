@@ -1,5 +1,7 @@
 # Docker Compose設定 - 開発環境用の構成例（Dockerfileとソースコードは含まれていません）
 # .envにPOSTGRES_PASSWORDとJWT_SECRETを設定してから使います。
+# POSTGRES_PASSWORDは接続URLにも入るため、英数字だけにします（例: openssl rand -hex 32 の出力）。
+# 新しく始める環境用です。以前のPostgreSQL 15のボリュームは、そのままでは使えません（READMEを参照）。
 
 services:
   # PostgreSQLデータベース

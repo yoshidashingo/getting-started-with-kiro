@@ -117,8 +117,13 @@ export const Button: React.FC<ButtonProps> = ({
 ```typescript
 // src/pages/Dashboard.tsx
 export const Dashboard: React.FC = () => {
-  const { data: tasks, isLoading, error } = useQuery({ queryKey: ['tasks'], queryFn: fetchTasks });
   const { user } = useAuth();
+  // 利用者ごとにキャッシュを分け、ログイン後だけ取得する
+  const { data: tasks, isLoading, error } = useQuery({
+    queryKey: ['tasks', user?.id],
+    queryFn: fetchTasks,
+    enabled: user !== null
+  });
 
   if (isLoading) return <LoadingSpinner />;
   if (error) return <ErrorMessage error={error} />;
@@ -149,15 +154,28 @@ const AuthContext = createContext<AuthState | null>(null);
 
 // アプリ全体を囲み、ログイン状態を1か所で管理する
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
+  const queryClient = useQueryClient();
   const [user, setUser] = useState<User | null>(null);
+  const [isRestoring, setIsRestoring] = useState(() => localStorage.getItem('token') !== null);
 
   // 再読み込みしたときに、保存したトークンから利用者を復元する
   useEffect(() => {
     if (!localStorage.getItem('token')) return;
+    let ignore = false;
     authService
       .getCurrentUser()
-      .then(setUser)
-      .catch(() => localStorage.removeItem('token'));
+      .then(restored => {
+        if (!ignore) setUser(restored);
+      })
+      .catch(() => {
+        if (!ignore) localStorage.removeItem('token');
+      })
+      .finally(() => {
+        if (!ignore) setIsRestoring(false);
+      });
+    return () => {
+      ignore = true;
+    };
   }, []);
 
   const login = async (credentials: LoginCredentials) => {
@@ -175,7 +193,11 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const logout = () => {
     localStorage.removeItem('token');
     setUser(null);
+    queryClient.clear(); // 前の利用者のデータを残さない
   };
+
+  // 復元が終わるまで画面を出さず、復元とログインが同時に進まないようにする
+  if (isRestoring) return <LoadingSpinner />;
 
   return (
     <AuthContext.Provider
@@ -192,6 +214,8 @@ export const useAuth = (): AuthState => {
   return auth;
 };
 ```
+
+`AuthProvider`は、TanStack Queryの`QueryClientProvider`の内側に置きます。
 
 `localStorage`に保存したトークンは、XSSの脆弱性があると盗まれます。本番で使う場合は、`HttpOnly`のCookieとCSRF対策の組み合わせを検討します。
 

@@ -78,7 +78,7 @@ webapp/
 1. 第2章に沿って、アプリのソースコードとPrismaスキーマを作ります。
 2. 必要な依存関係とscriptsだけを自分の`package.json`に移し、`npm install`で作られた`package-lock.json`をコミットします。CIの`npm ci`にはこのファイルが必要です。
 3. Dockerfileを作り、`docker-compose.yml`の`build`のパスと合わせます。
-4. `.env`に`POSTGRES_PASSWORD`と`JWT_SECRET`を設定します。`.env`は`.gitignore`に追加し、コミットしません。
+4. `.env`に`POSTGRES_PASSWORD`と`JWT_SECRET`を設定します。`.env`は`.gitignore`に追加し、コミットしません。`POSTGRES_PASSWORD`は接続URLにも入るため、`openssl rand -hex 32`の出力のような英数字だけの値にします。
 5. フロントエンドはポート3000を使う構成です。Viteの既定は5173なので、次のように設定します。
 
 ```ts excerpt
@@ -89,7 +89,7 @@ export default defineConfig({
 });
 ```
 
-6. `docker compose config`で設定を検査してから、`docker compose up`で起動します。
+6. `docker compose config`で設定を検査してから、`docker compose up`で起動します。この構成は新しく始める環境用です。PostgreSQL 15で作ったデータは17でそのまま使えないため、残したい場合は先にバックアップし、[公式の移行手順](https://www.postgresql.org/docs/17/upgrading.html)に従ってください。データベースの作成後に`.env`のパスワードを変えても、既存のデータベースには反映されません。
 7. CIを使うときは、ワークフローをリポジトリ直下の`.github/workflows/`に置き、呼び出すscriptsがすべて動くことを手元で確かめます。
 
 ## API仕様
@@ -128,7 +128,7 @@ DELETE /api/projects/:id   # プロジェクト削除
 
 ECS Fargate、RDS、CloudFront、ALBを使う構成を想定しています。
 
-[デプロイ用ワークフロー](.github/workflows/deploy.yml)は手動で起動する例です。実行するとAWSの料金が発生します。インフラの構築、GitHub Environmentsの承認設定、費用の確認が済むまで実行しないでください。データベースのマイグレーションは、アプリのイメージを戻しても元に戻りません。古いアプリでも動くスキーマ変更にするか、バックアップからの復旧手順を用意します。
+[デプロイ用ワークフロー](.github/workflows/deploy.yml)は手動で起動する例です。実行するとAWSの料金が発生します。インフラの構築、GitHub Environmentsの承認設定（非公開リポジトリではGitHub Enterpriseが必要）、費用の確認が済むまで実行しないでください。データベースのマイグレーションは、アプリのイメージを戻しても元に戻りません。古いアプリでも動くスキーマ変更にするか、バックアップからの復旧手順を用意します。
 
 ## 実装時に確認するセキュリティ項目
 
