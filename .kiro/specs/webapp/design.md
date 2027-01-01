@@ -125,8 +125,10 @@ export const Dashboard: React.FC = () => {
     enabled: user !== null
   });
 
+  if (!user) return <p>ログインしてください。</p>;
   if (isLoading) return <LoadingSpinner />;
   if (error) return <ErrorMessage error={error} />;
+  if (!tasks) return <LoadingSpinner />;
 
   return (
     <div className="container mx-auto px-4 py-8">

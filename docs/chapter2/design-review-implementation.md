@@ -422,6 +422,12 @@ jobs:
     steps:
     - uses: actions/checkout@v7
     
+    # 実行の順番は保証されないので、main の先端でない古いコミットはここで失敗させる
+    - name: Check that this commit is still the latest
+      run: |
+        latest=$(git ls-remote origin refs/heads/main | cut -f1)
+        test "$latest" = "$GITHUB_SHA" || { echo "古いコミットのためデプロイしません"; exit 1; }
+    
     - name: Configure AWS credentials
       uses: aws-actions/configure-aws-credentials@v6
       with:
