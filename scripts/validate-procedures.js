@@ -497,9 +497,9 @@ class ProcedureValidator {
         
         // サンプルファイルの存在確認
         const sampleFiles = [
-            'examples/tetris/index.html',
-            'examples/tetris/style.css',
-            'examples/tetris/script.js'
+            'examples/tetris-backup/index.html',
+            'examples/tetris-backup/style.css',
+            'examples/tetris-backup/script.js'
         ];
         
         for (const file of sampleFiles) {

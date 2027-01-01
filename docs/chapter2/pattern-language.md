@@ -84,8 +84,9 @@ class DatabaseConnection {
 
 **問題**: 具体的なクラスを指定せずにオブジェクトを生成したい
 
-**解決策**:
-```typescript
+各支払い手段の実装を利用するファクトリーの抜粋です。
+
+```typescript excerpt
 interface PaymentProcessor {
   process(amount: number): Promise<boolean>;
 }
@@ -124,6 +125,12 @@ class ThirdPartyEmailService {
 }
 
 // アプリケーションのインターフェース
+interface EmailMessage {
+  recipient: string;
+  subject: string;
+  content: string;
+}
+
 interface EmailService {
   send(message: EmailMessage): Promise<void>;
 }
@@ -422,9 +429,11 @@ const UserListContainer: React.FC = () => {
 **問題**: ロジックの再利用
 
 **解決策**:
-```typescript
+```tsx
+import { useState } from 'react';
+
 // カスタムフック
-const useLocalStorage = <T>(key: string, initialValue: T) => {
+const useLocalStorage = <T,>(key: string, initialValue: T) => {
   const [storedValue, setStoredValue] = useState<T>(() => {
     try {
       const item = window.localStorage.getItem(key);
@@ -448,7 +457,7 @@ const useLocalStorage = <T>(key: string, initialValue: T) => {
 };
 
 // 使用例
-const UserSettings: React.FC = () => {
+const UserSettings = () => {
   const [theme, setTheme] = useLocalStorage('theme', 'light');
   
   return (
@@ -465,8 +474,9 @@ const UserSettings: React.FC = () => {
 
 **問題**: 複雑な状態管理
 
-**解決策**:
-```typescript
+既存のReduxストアと`userService`向けのアクションとリデューサーの抜粋です。
+
+```typescript excerpt
 // Action Types
 const USER_ACTIONS = {
   FETCH_USERS_REQUEST: 'FETCH_USERS_REQUEST',
@@ -487,7 +497,7 @@ const fetchUsers = () => async (dispatch: Dispatch) => {
   } catch (error) {
     dispatch({ 
       type: USER_ACTIONS.FETCH_USERS_FAILURE, 
-      payload: error.message 
+      payload: error instanceof Error ? error.message : String(error)
     });
   }
 };
@@ -515,8 +525,9 @@ const userReducer = (state = initialState, action: AnyAction) => {
 
 **問題**: 一貫性のあるAPI設計
 
-**解決策**:
-```typescript
+既存のExpressアプリケーションとルートハンドラーを結び付ける抜粋です。
+
+```typescript excerpt
 // リソースベースのルーティング
 app.get('/api/users', getUsersHandler);           // GET /users - 一覧取得
 app.get('/api/users/:id', getUserHandler);       // GET /users/1 - 詳細取得
@@ -541,8 +552,9 @@ interface ApiResponse<T> {
 
 **問題**: 横断的関心事の処理
 
-**解決策**:
-```typescript
+Expressアプリケーション内で認証とログ記録を組み込む部分の抜粋です。
+
+```typescript excerpt
 // 認証ミドルウェア
 const authMiddleware = (req: Request, res: Response, next: NextFunction) => {
   const token = req.headers.authorization?.replace('Bearer ', '');
@@ -667,17 +679,20 @@ interface UnitOfWork {
 }
 ```
 
-**使用方法**:
-```typescript
-const uow = new DatabaseUnitOfWork();
-try {
-  const user = await uow.userRepository.findById(userId);
-  const order = new Order(user, items);
-  await uow.orderRepository.save(order);
-  await uow.commit();
-} catch (error) {
-  await uow.rollback();
-  throw error;
+既存のリポジトリと注文型を使い、注文を保存する処理の抜粋です。
+
+```typescript excerpt
+async function saveOrder(userId: string, items: OrderItem[]) {
+  const uow = new DatabaseUnitOfWork();
+  try {
+    const user = await uow.userRepository.findById(userId);
+    const order = new Order(user, items);
+    await uow.orderRepository.save(order);
+    await uow.commit();
+  } catch (error) {
+    await uow.rollback();
+    throw error;
+  }
 }
 ```
 ```

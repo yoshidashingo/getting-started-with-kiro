@@ -31,7 +31,7 @@ npm install -g kiro
 # インストール確認
 kiro --version
 ```
-詳細は[インストールガイド](../chapter1/kiro-introduction.md#インストール)を参照してください。
+詳細は[インストールガイド](../chapter1/kiro-introduction.md#インストールと始め方)を参照してください。
 
 ### Q5: どのOSで動作しますか？
 **A:** 以下のOSで動作します：
@@ -268,7 +268,7 @@ kiro spec create my-feature
 ## 関連リンク
 
 - [Kiro公式サイト](https://kiro.dev)
-- [ドキュメント一覧](../README.md)
+- [ドキュメント一覧](../../README.md)
 - [よくある問題](./common-issues.md)
 - [GitHub リポジトリ](https://github.com/kiro/kiro)
 - [コミュニティフォーラム](https://community.kiro.dev)

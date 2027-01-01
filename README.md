@@ -227,6 +227,12 @@
 2. **リポジトリのクローン**: このリポジトリをローカルにクローン
 3. **第1章から開始**: [Kiro解説](docs/chapter1/kiro-introduction.md) から学習を開始
 
+### 教材を変更したときの検査
+
+Node.js 22 以降でリポジトリのルートから `npm ci`、`npm test` の順に実行します。検証器の回帰テスト、通知先の演習、文書、コード例、手順を順に検査します。個別に確認するときは `npm run test:validators`、`npm run validate:docs`、`npm run validate:code`、`npm run validate:procedures` を使えます。
+
+説明用の抜粋にはコードフェンスの言語の後ろに `excerpt` を付けます。TypeScriptの抜粋は構文を検査し、独立した実行例は型も確認します。JSONの抜粋はそのまま設定ファイルへ貼り付けられません。スキップ件数や、外部サイトへの接続を確認できなかった警告も確認してください。
+
 ### 学習の進め方
 - **段階的学習**: 各章を順番に進める
 - **実践重視**: サンプルコードを実際に動かす
@@ -273,6 +279,16 @@
 - **サンプル追加**: 新しいサンプルプロジェクトの提供
 
 Pull Requestやフィードバックをお気軽にお送りください！
+
+教材を更新したら、リポジトリのルートで検証を実行します。
+
+```bash
+npm ci
+npm run validate
+npm run test:validators
+```
+
+コピーして使うJSONは`json`、注釈や省略を含む説明用の抜粋は`json excerpt`と指定します。TypeScriptは通常、構文と型の両方を検査します。既存アプリの型や設定を前提とする抜粋には`typescript excerpt`を指定し、構文を検査します。
 
 ---
 

@@ -75,9 +75,8 @@
    - AWS Toolkit for Visual Studio Code
    - Amazon Q Developer拡張機能
 
-3. **Kiroとの連携設定**
+3. **Kiroとの連携設定**（`.kiro/settings/mcp.json`）
    ```json
-   // .kiro/settings/mcp.json の例
    {
      "mcpServers": {
        "aws-docs": {

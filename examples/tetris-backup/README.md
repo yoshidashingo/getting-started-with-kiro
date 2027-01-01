@@ -98,25 +98,11 @@ http-server
 
 ### メインクラス: `TetrisGame`
 
-```javascript
-class TetrisGame {
-    constructor()           // ゲーム初期化
-    createEmptyBoard()      // 空のボード作成
-    setupEventListeners()   // イベント設定
-    handleKeyPress()        // キー入力処理
-    startNewGame()          // 新ゲーム開始
-    createRandomPiece()     // ランダムピース生成
-    spawnNewPiece()         // 新ピース出現
-    movePiece()            // ピース移動
-    rotatePiece()          // ピース回転
-    checkCollision()       // 衝突判定
-    placePiece()           // ピース固定
-    clearLines()           // ライン消去
-    updateScore()          // スコア更新
-    gameLoop()             // メインループ
-    draw()                 // 描画処理
-}
-```
+実装は[script.js](script.js)の`TetrisGame`クラスにあります。
+
+- 初期化は`constructor`、盤面作成は`createEmptyBoard`、入力処理は`setupEventListeners`と`handleKeyPress`が担当します。
+- ピースの生成・移動・回転では`createRandomPiece`、`spawnNewPiece`、`movePiece`、`rotatePiece`を使います。
+- `checkCollision`で衝突を判定し、`placePiece`、`clearLines`、`updateScore`で盤面とスコアを更新します。描画は`gameLoop`から`draw`を呼び出します。
 
 ### 主要な定数とデータ構造
 
@@ -125,14 +111,9 @@ class TetrisGame {
 const BOARD_WIDTH = 10;
 const BOARD_HEIGHT = 20;
 const BLOCK_SIZE = 30;
-
-// テトリミノ定義
-const TETROMINOS = {
-    I: { shape: [...], color: '#00f5ff' },
-    O: { shape: [...], color: '#ffff00' },
-    // ... 他のピース
-};
 ```
+
+各ピースの`shape`と`color`は、同じファイルの`TETROMINOS`で定義しています。
 
 ## 学習ポイント
 
@@ -189,16 +170,7 @@ const points = [0, 200, 600, 1000, 1600][linesCleared] * this.level;
 
 ### 3. 視覚効果の追加
 
-```javascript
-// ライン消去時のエフェクト
-clearLines() {
-    // ... 既存のコード
-    
-    if (linesCleared > 0) {
-        this.showLinesClearEffect(clearedRows);
-    }
-}
-```
+`clearLines`では消去した行数をもとにスコアを更新しています。消去位置にエフェクトを表示する場合は、盤面から行を削除する前にその位置を記録し、描画処理に渡します。
 
 ## トラブルシューティング
 

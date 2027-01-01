@@ -156,7 +156,7 @@ uvx --version
 
 実行するコマンドを指定します。
 
-```json
+```json excerpt
 {
   "command": "uvx"
 }
@@ -172,7 +172,7 @@ uvx --version
 
 コマンドに渡す引数のリストです。
 
-```json
+```json excerpt
 {
   "args": [
     "awslabs.aws-documentation-mcp-server@latest"
@@ -180,8 +180,9 @@ uvx --version
 }
 ```
 
-**バージョン指定:**
-```json
+固定バージョンと最新版の指定例です。どちらか一方を選び、対象サーバーの`args`に設定します。
+
+```json excerpt
 {
   "args": [
     "package-name@1.2.3"    // 特定バージョン
@@ -199,7 +200,7 @@ uvx --version
 
 環境変数を設定します。
 
-```json
+```json excerpt
 {
   "env": {
     "FASTMCP_LOG_LEVEL": "ERROR",
@@ -219,7 +220,7 @@ uvx --version
 
 MCPサーバーの有効/無効を切り替えます。
 
-```json
+```json excerpt
 {
   "disabled": false  // 有効（デフォルト）
 }
@@ -238,7 +239,7 @@ MCPサーバーの有効/無効を切り替えます。
 
 自動承認するツール名のリストです。
 
-```json
+```json excerpt
 {
   "autoApprove": []  // 全て手動承認（デフォルト）
 }
@@ -514,7 +515,7 @@ python -m json.tool .kiro/settings/mcp.json
 
 **解決方法:**
 
-```json
+```json excerpt
 // 1. autoApproveリストを確認
 {
   "autoApprove": [
@@ -540,7 +541,7 @@ python -m json.tool .kiro/settings/mcp.json
 
 **解決方法:**
 
-```json
+```json excerpt
 {
   "env": {
     // ログレベルを下げる
@@ -614,9 +615,9 @@ if __name__ == "__main__":
 
 ### 1. 設定の分離
 
+ワークスペース設定（`.kiro/settings/mcp.json`）はプロジェクトで共有します。
+
 ```json
-// ワークスペース設定（.kiro/settings/mcp.json）
-// プロジェクト固有、チーム共有
 {
   "mcpServers": {
     "aws-docs": {
@@ -626,8 +627,11 @@ if __name__ == "__main__":
   }
 }
 
-// ユーザー設定（~/.kiro/settings/mcp.json）
-// 個人用、認証情報を含む
+```
+
+ユーザー設定（`~/.kiro/settings/mcp.json`）は個人で管理します。例のトークンは自分の環境に合わせて置き換えてください。
+
+```json
 {
   "mcpServers": {
     "github": {
@@ -643,6 +647,8 @@ if __name__ == "__main__":
 
 ### 2. セキュリティ
 
+APIキーは実行環境から渡し、読み取り専用ツールを自動承認する場合も対象を明示します。書き込みツールは手動で承認します。
+
 ```json
 {
   "mcpServers": {
@@ -650,24 +656,20 @@ if __name__ == "__main__":
       "command": "uvx",
       "args": ["secure-mcp-server@latest"],
       "env": {
-        // 環境変数から読み込む
-        "API_KEY": "${API_KEY}",
-        
-        // ハードコードしない
-        // "API_KEY": "actual-key-value"  // ❌ 危険
+        "API_KEY": "${API_KEY}"
       },
-      // 読み取り専用ツールのみ自動承認
       "autoApprove": [
         "read_data",
         "search_data"
       ]
-      // 書き込みツールは手動承認
     }
   }
 }
 ```
 
 ### 3. パフォーマンス
+
+対象サーバーが対応している環境変数で、ログレベル、タイムアウト、キャッシュを設定します。
 
 ```json
 {
@@ -676,13 +678,8 @@ if __name__ == "__main__":
       "command": "uvx",
       "args": ["mcp-server@latest"],
       "env": {
-        // ログレベルを最小限に
         "FASTMCP_LOG_LEVEL": "ERROR",
-        
-        // タイムアウトを適切に設定
         "TIMEOUT": "10000",
-        
-        // キャッシュを有効化
         "ENABLE_CACHE": "true"
       }
     }
@@ -692,7 +689,9 @@ if __name__ == "__main__":
 
 ### 4. ドキュメント化
 
-```json
+READMEなどでサーバーの目的と利用可能なツールを説明します。次は説明を構造化した記載例です。
+
+```json excerpt
 {
   "mcpServers": {
     "documented-server": {

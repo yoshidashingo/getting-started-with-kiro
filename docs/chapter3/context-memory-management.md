@@ -75,7 +75,9 @@ find src/ -name "*.ts" -exec wc -l {} + | sort -n | head -20
 
 ### 1.3 動的コンテキスト管理
 
-```typescript
+ファイルの列挙と優先度の計算を既存の処理に任せるクラスの抜粋です。
+
+```typescript excerpt
 // context-manager.ts
 interface ContextConfig {
   maxFiles: number;
@@ -157,7 +159,9 @@ class ContextManager {
 
 ### 2.2 コード要約技術
 
-```typescript
+アプリケーションのリポジトリやサービスを参照する元のコードの抜粋です。
+
+```typescript excerpt
 // 元のコード（詳細版）
 export class UserService {
   private userRepository: UserRepository;

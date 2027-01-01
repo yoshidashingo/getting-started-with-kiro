@@ -8,12 +8,13 @@
     "validate:docs": "node scripts/validate-docs.js",
     "validate:code": "node scripts/test-code-samples.js",
     "validate:procedures": "node scripts/validate-procedures.js",
-    "test": "npm run validate",
+    "test:validators": "node scripts/test-validators.js",
+    "test": "npm run test:validators && node --test examples/notification/notification.test.mjs && npm run validate",
     "build": "echo 'Building documentation...' && npm run validate",
     "serve": "python -m http.server 8000",
     "serve:node": "npx http-server -p 8000",
-    "clean": "rm -rf temp-test node_modules/.cache",
-    "setup": "npm install && echo 'Setup complete!'",
+    "clean": "rm -rf node_modules/.cache",
+    "setup": "npm ci && echo 'Setup complete!'",
     "lint": "echo 'Linting documentation...' && npm run validate:docs",
     "format": "echo 'Formatting complete'",
     "dev": "npm run serve",
@@ -30,7 +31,11 @@
   "author": "Kiro Tutorial Team",
   "license": "MIT",
   "devDependencies": {
-    "http-server": "^14.1.1"
+    "@types/react": "18.3.24",
+    "github-slugger": "1.5.0",
+    "http-server": "^14.1.1",
+    "markdown-it": "14.1.1",
+    "typescript": "5.9.2"
   },
   "engines": {
     "node": ">=16.0.0"

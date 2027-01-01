@@ -13,8 +13,10 @@
  */
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
-const { execSync, spawn } = require('child_process');
+const { execSync } = require('child_process');
+const markdown = require('markdown-it')();
 
 class CodeSampleTester {
     constructor() {
@@ -24,7 +26,7 @@ class CodeSampleTester {
             skipped: 0,
             errors: []
         };
-        this.tempDir = path.join(__dirname, '../temp-test');
+        this.tempDir = null;
     }
 
     /**
@@ -54,7 +56,7 @@ class CodeSampleTester {
 
         } catch (error) {
             console.error('❌ テスト実行中にエラーが発生:', error.message);
-            process.exit(1);
+            process.exitCode = 1;
         } finally {
             // 一時ディレクトリのクリーンアップ
             this.cleanupTempDirectory();
@@ -65,18 +67,16 @@ class CodeSampleTester {
      * 一時ディレクトリのセットアップ
      */
     setupTempDirectory() {
-        if (fs.existsSync(this.tempDir)) {
-            fs.rmSync(this.tempDir, { recursive: true, force: true });
-        }
-        fs.mkdirSync(this.tempDir, { recursive: true });
+        this.tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kiro-code-samples-'));
     }
 
     /**
      * 一時ディレクトリのクリーンアップ
      */
     cleanupTempDirectory() {
-        if (fs.existsSync(this.tempDir)) {
+        if (this.tempDir) {
             fs.rmSync(this.tempDir, { recursive: true, force: true });
+            this.tempDir = null;
         }
     }
 
@@ -119,7 +119,7 @@ class CodeSampleTester {
             const codeBlocks = this.extractCodeBlocks(content);
 
             for (const block of codeBlocks) {
-                await this.testCodeBlock(block, relativePath);
+                await this.testCodeBlock(block, `${relativePath}:${block.line}`);
             }
 
         } catch (error) {
@@ -131,19 +131,10 @@ class CodeSampleTester {
      * コードブロックを抽出
      */
     extractCodeBlocks(content) {
-        const blocks = [];
-        const regex = /```(\w+)?\n([\s\S]*?)```/g;
-        let match;
-
-        while ((match = regex.exec(content)) !== null) {
-            blocks.push({
-                language: match[1] || 'text',
-                code: match[2].trim(),
-                fullMatch: match[0]
-            });
-        }
-
-        return blocks;
+        return markdown.parse(content, {}).filter(token => token.type === 'fence').map(token => {
+            const [language = 'text', kind] = token.info.trim().toLowerCase().split(/\s+/);
+            return { language, kind, code: token.content, line: token.map[0] + 1 };
+        });
     }
 
     /**
@@ -160,10 +151,16 @@ class CodeSampleTester {
                     break;
                 case 'typescript':
                 case 'ts':
-                    await this.testTypeScript(code, filePath);
+                case 'tsx':
+                    await this.testTypeScript(code, filePath, language === 'tsx', block.kind === 'excerpt');
                     break;
                 case 'json':
-                    this.testJSON(code, filePath);
+                    if (block.kind === 'excerpt') {
+                        this.results.skipped++;
+                        console.log(`  ⏭️ ${filePath}: 説明用のJSON抜粋`);
+                    } else {
+                        this.testJSON(code, filePath);
+                    }
                     break;
                 case 'yaml':
                 case 'yml':
@@ -216,29 +213,53 @@ class CodeSampleTester {
     }
 
     /**
-     * TypeScriptコードのテスト
+     * 固定したTypeScriptで構文と型を検証する
      */
-    async testTypeScript(code, filePath) {
-        const tempFile = path.join(this.tempDir, `test-${Date.now()}.ts`);
-        
+    async testTypeScript(code, filePath, jsx, excerpt) {
+        let ts;
+        try {
+            ts = require('typescript');
+        } catch (error) {
+            if (error.code !== 'MODULE_NOT_FOUND') throw error;
+            this.addError(filePath, `TypeScriptを読み込めません。npm ciで依存関係を導入してください。\n${error.message}`);
+            return;
+        }
+
+        const tempFile = path.join(this.tempDir, jsx ? 'sample.tsx' : 'sample.ts');
         try {
             const processedCode = this.processCodePlaceholders(code);
             fs.writeFileSync(tempFile, processedCode);
-
-            // TypeScriptコンパイラーで構文チェック
-            try {
-                execSync(`npx tsc --noEmit "${tempFile}"`, { stdio: 'pipe' });
-                this.results.passed++;
-                console.log(`  ✅ TypeScript構文チェック合格`);
-            } catch (tscError) {
-                // TypeScriptが利用できない場合はJavaScriptとしてチェック
-                execSync(`node --check "${tempFile}"`, { stdio: 'pipe' });
-                this.results.passed++;
-                console.log(`  ✅ JavaScript構文チェック合格 (TypeScript未対応)`);
+            const program = ts.createProgram([tempFile], {
+                target: ts.ScriptTarget.ES2022,
+                module: ts.ModuleKind.ESNext,
+                moduleResolution: ts.ModuleResolutionKind.Bundler,
+                jsx: ts.JsxEmit.Preserve,
+                strict: true,
+                noEmit: true,
+                noLib: excerpt,
+                noResolve: excerpt,
+                typeRoots: [path.resolve(__dirname, '../node_modules/@types')],
+                types: jsx && !excerpt ? ['react'] : []
+            });
+            const syntax = program.getSyntacticDiagnostics();
+            const types = excerpt ? [] : [
+                ...program.getOptionsDiagnostics(), ...program.getGlobalDiagnostics(), ...program.getSemanticDiagnostics()
+            ];
+            const diagnosticHost = {
+                getCurrentDirectory: () => this.tempDir,
+                getCanonicalFileName: name => name === tempFile ? filePath : name,
+                getNewLine: () => '\n'
+            };
+            for (const [kind, diagnostics] of [['構文', syntax], ['型', types]]) {
+                if (diagnostics.length) {
+                    this.addError(filePath, `TypeScript${kind}エラー:\n${ts.formatDiagnostics(diagnostics, diagnosticHost).trimEnd()}`);
+                }
             }
-
-        } catch (error) {
-            this.addError(filePath, `TypeScript構文エラー: ${error.message}`);
+            if (!syntax.length && !types.length) {
+                this.results.passed++;
+                console.log(excerpt ? `  ✅ ${filePath}: TypeScript抜粋の構文チェック合格`
+                    : '  ✅ TypeScript構文・型チェック合格');
+            }
         } finally {
             if (fs.existsSync(tempFile)) {
                 fs.unlinkSync(tempFile);
@@ -251,8 +272,7 @@ class CodeSampleTester {
      */
     testJSON(code, filePath) {
         try {
-            const processedCode = this.processCodePlaceholders(code);
-            JSON.parse(processedCode);
+            JSON.parse(code);
             this.results.passed++;
             console.log(`  ✅ JSON妥当性チェック合格`);
         } catch (error) {
@@ -302,11 +322,14 @@ class CodeSampleTester {
                 if (trimmed === '') continue;
                 
                 // 危険なコマンドをチェック
-                const dangerousCommands = ['rm -rf /', 'sudo rm', 'format', 'del /f'];
+                const dangerousCommands = ['rm -rf /', 'sudo rm', 'del /f'];
                 for (const dangerous of dangerousCommands) {
                     if (trimmed.includes(dangerous)) {
                         throw new Error(`危険なコマンドが検出されました: ${dangerous}`);
                     }
+                }
+                if (/(?:^|[;&|]\s*)format(?=\s|$)/i.test(trimmed)) {
+                    throw new Error('危険なコマンドが検出されました: format');
                 }
             }
             
@@ -375,8 +398,8 @@ class CodeSampleTester {
         console.log('\n🎯 サンプルプロジェクトのテスト開始\n');
 
         const sampleProjects = [
-            'examples/tetris',
-            'examples/webapp'
+            'examples/tetris-backup',
+            'examples/webapp-backup'
         ];
 
         for (const project of sampleProjects) {
@@ -460,6 +483,11 @@ class CodeSampleTester {
                 console.log(`  ⚠️  DOCTYPE宣言が見つかりません`);
             }
 
+            for (const file of fs.readdirSync(projectPath).filter(file => file.endsWith('.js'))) {
+                const script = path.join(projectPath, file);
+                await this.testJavaScript(fs.readFileSync(script, 'utf-8'), script);
+            }
+
             this.results.passed++;
             console.log(`  ✅ 静的プロジェクト構造チェック合格`);
 
@@ -513,7 +541,7 @@ class CodeSampleTester {
             console.log('\n🎉 すべてのコードサンプルテストに合格しました！');
         } else {
             console.log(`\n⚠️  ${this.results.failed}件のエラーがあります。修正してください。`);
-            process.exit(1);
+            process.exitCode = 1;
         }
     }
 }

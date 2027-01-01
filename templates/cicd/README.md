@@ -4,65 +4,21 @@
 
 ## 📁 テンプレート一覧
 
-### GitHub Actions
-- [`basic-ci.yml`](github-actions/basic-ci.yml) - 基本的なCI設定
-- [`web-app-ci.yml`](github-actions/web-app-ci.yml) - Webアプリケーション用CI
-- [`api-ci.yml`](github-actions/api-ci.yml) - API開発用CI
-- [`deploy-aws.yml`](github-actions/deploy-aws.yml) - AWS デプロイメント
-- [`deploy-vercel.yml`](github-actions/deploy-vercel.yml) - Vercel デプロイメント
-
-### Docker設定
-- [`basic-dockerfile`](docker/basic-dockerfile) - 基本的なDockerfile
-- [`multi-stage-dockerfile`](docker/multi-stage-dockerfile) - マルチステージビルド
-- [`docker-compose.dev.yml`](docker/docker-compose.dev.yml) - 開発環境用
-- [`docker-compose.prod.yml`](docker/docker-compose.prod.yml) - 本番環境用
-
-### テスト設定
-- [`jest.config.js`](testing/jest.config.js) - Jest設定
-- [`playwright.config.ts`](testing/playwright.config.ts) - Playwright設定
-- [`vitest.config.ts`](testing/vitest.config.ts) - Vitest設定
-- [`cypress.config.js`](testing/cypress.config.js) - Cypress設定
-
-### 品質チェック
-- [`eslint.config.js`](quality/eslint.config.js) - ESLint設定
-- [`prettier.config.js`](quality/prettier.config.js) - Prettier設定
-- [`sonar-project.properties`](quality/sonar-project.properties) - SonarQube設定
-- [`codecov.yml`](quality/codecov.yml) - Codecov設定
+配布しているのは [基本のGitHub Actions](github-actions/basic-ci.yml) です。Webアプリ向けの応用例はサンプルの [CI](../../examples/webapp-backup/.github/workflows/ci.yml)、[デプロイ](../../examples/webapp-backup/.github/workflows/deploy.yml)、[Docker Compose](../../examples/webapp-backup/docker-compose.yml) で確認できます。
 
 ## 🚀 使用方法
 
-### 1. 基本的なCI/CD設定
+1. 対象に package-lock.json があり、`npm ci` が成功するか確認します。
+2. 下記の例で基本CIをコピーします。既存のワークフローは上書きせず、必要な処理を統合します。
+3. `[PROJECT_NAME]` と `[NODE_VERSION]` をプロジェクト名と使用中のNode.jsの版に置き換えます。
+4. `npm run` で利用可能なスクリプトと照合します。特に `lint`、`format:check`、`type-check`、`test:unit`、`test:coverage`、`build` は対象のコマンド名に合わせてください。
 
 ```bash
-# GitHub Actions ワークフローをコピー
 mkdir -p .github/workflows
-cp templates/cicd/github-actions/web-app-ci.yml .github/workflows/ci.yml
-
-# Docker設定をコピー
-cp templates/cicd/docker/basic-dockerfile Dockerfile
-cp templates/cicd/docker/docker-compose.dev.yml docker-compose.yml
+cp -i templates/cicd/github-actions/basic-ci.yml .github/workflows/ci.yml
 ```
 
-### 2. プロジェクトに合わせてカスタマイズ
-
-```bash
-# プレースホルダーを実際の値に置換
-sed -i 's/\[PROJECT_NAME\]/my-project/g' .github/workflows/ci.yml
-sed -i 's/\[NODE_VERSION\]/18/g' .github/workflows/ci.yml
-sed -i 's/\[AWS_REGION\]/ap-northeast-1/g' .github/workflows/ci.yml
-```
-
-### 3. シークレットの設定
-
-GitHub リポジトリの Settings > Secrets で以下を設定：
-
-```
-AWS_ACCESS_KEY_ID
-AWS_SECRET_ACCESS_KEY
-DOCKER_USERNAME
-DOCKER_PASSWORD
-SLACK_WEBHOOK_URL
-```
+テスト用のブランチで確認し、デプロイ権限は基本CIに与えません。
 
 ## 📋 テンプレート詳細
 
@@ -79,7 +35,7 @@ SLACK_WEBHOOK_URL
 - プロトタイプ開発
 - 学習プロジェクト
 
-### web-app-ci.yml
+### 応用例　WebアプリのCIを作る場合
 Webアプリケーション開発に特化したCI設定。
 
 **含まれる処理:**
@@ -93,7 +49,7 @@ Webアプリケーション開発に特化したCI設定。
 - チーム開発
 - 商用プロジェクト
 
-### deploy-aws.yml
+### 応用例　AWSへのデプロイを設計する場合
 AWS環境への自動デプロイ設定。
 
 **含まれる処理:**

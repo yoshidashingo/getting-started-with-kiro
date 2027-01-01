@@ -4,38 +4,20 @@
 
 ## 📁 テンプレート一覧
 
-### 基本設定
-- [`project-basics.md`](project-basics.md) - プロジェクト基本原則
-- [`coding-standards.md`](coding-standards.md) - コーディング規約
-- [`architecture-guide.md`](architecture-guide.md) - アーキテクチャガイド
-- [`security-guidelines.md`](security-guidelines.md) - セキュリティガイドライン
-
-### 技術別設定
-- [`react-standards.md`](react-standards.md) - React開発規約
-- [`nodejs-standards.md`](nodejs-standards.md) - Node.js開発規約
-- [`typescript-standards.md`](typescript-standards.md) - TypeScript規約
-- [`database-standards.md`](database-standards.md) - データベース設計規約
-
-### 役割別設定
-- [`frontend-developer.md`](frontend-developer.md) - フロントエンド開発者向け
-- [`backend-developer.md`](backend-developer.md) - バックエンド開発者向け
-- [`devops-engineer.md`](devops-engineer.md) - DevOpsエンジニア向け
-- [`qa-engineer.md`](qa-engineer.md) - QAエンジニア向け
-
-### プロジェクトフェーズ別
-- [`mvp-phase.md`](mvp-phase.md) - MVP開発フェーズ
-- [`scaling-phase.md`](scaling-phase.md) - スケーリングフェーズ
-- [`maintenance-phase.md`](maintenance-phase.md) - 保守フェーズ
+- [project-basics.md](project-basics.md) でプロジェクトの目的と制約を共有します。
+- [always-included-template.md](always-included-template.md) に常に守る規約を書きます。
+- [conditional-template.md](conditional-template.md) でTypeScriptやReactの規約を対象ファイルに絞ります。
+- [manual-template.md](manual-template.md) は設計レビューなど必要な作業のときに指定します。
 
 ## 🚀 使用方法
 
 ### 1. 基本設定のコピー
 
 ```bash
-# 基本的なSteeringファイルをコピー
-cp templates/steering/project-basics.md .kiro/steering/
-cp templates/steering/coding-standards.md .kiro/steering/
-cp templates/steering/architecture-guide.md .kiro/steering/
+mkdir -p .kiro/steering
+cp -i templates/steering/project-basics.md .kiro/steering/
+cp -i templates/steering/conditional-template.md .kiro/steering/coding-standards.md
+cp -i templates/steering/manual-template.md .kiro/steering/architecture-guide.md
 ```
 
 ### 2. プロジェクトに合わせてカスタマイズ
@@ -69,7 +51,7 @@ inclusion: manual
 # MVP開発フェーズ専用ガイド
 ```
 
-## 📋 テンプレート詳細
+## 📋 コピー後に書き込む内容の例
 
 ### project-basics.md
 プロジェクトの基本方針と開発哲学を定義。

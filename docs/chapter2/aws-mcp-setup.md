@@ -304,10 +304,9 @@ IAMポリシーとバケットポリシーの設定例も含めてください�
 
 ### 7.1 設定の共有
 
-チーム全体でMCP設定を共有：
+次のMCP設定をプロジェクトのREADMEに記載し、チームで共有します。
 
 ```json
-// プロジェクトのREADMEに記載する設定例
 {
   "mcpServers": {
     "awslabs.aws-documentation-mcp-server": {
@@ -397,9 +396,9 @@ cat .kiro/settings/mcp.json | python -m json.tool
 
 **症状**: AWS情報の取得に時間がかかる
 
-**解決方法**:
-```json
-// ログレベルを調整
+**解決方法**: 対象サーバーの`env`でログレベルを調整します。
+
+```json excerpt
 {
   "env": {
     "FASTMCP_LOG_LEVEL": "WARNING"
