@@ -8,6 +8,7 @@
     "validate:docs": "node scripts/validate-docs.js",
     "validate:code": "node scripts/test-code-samples.js",
     "validate:procedures": "node scripts/validate-procedures.js",
+    "test:validators": "node scripts/test-validators.js",
     "test": "npm run validate",
     "build": "echo 'Building documentation...' && npm run validate",
     "serve": "python -m http.server 8000",
@@ -30,7 +31,10 @@
   "author": "Kiro Tutorial Team",
   "license": "MIT",
   "devDependencies": {
-    "http-server": "^14.1.1"
+    "github-slugger": "1.5.0",
+    "http-server": "^14.1.1",
+    "markdown-it": "14.1.1",
+    "typescript": "5.9.2"
   },
   "engines": {
     "node": ">=16.0.0"

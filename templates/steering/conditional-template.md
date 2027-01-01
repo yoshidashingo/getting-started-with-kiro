@@ -28,14 +28,16 @@ fileMatchPattern: 'src/**/*.{ts,tsx}'
 
 ## 実装例
 
-```typescript
+```tsx
+import type { FC } from 'react';
+
 interface ButtonProps {
   label: string;
   onClick: () => void;
   variant?: 'primary' | 'secondary';
 }
 
-export const Button: React.FC<ButtonProps> = ({
+export const Button: FC<ButtonProps> = ({
   label,
   onClick,
   variant = 'primary'

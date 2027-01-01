@@ -110,7 +110,9 @@ Webアプリケーション開発に特化した設定。
 
 ### 環境変数の設定
 
-```json
+既存サーバーの`env`に取り込む設定の抜粋です。
+
+```json excerpt
 {
   "mcpServers": {
     "server-name": {
@@ -126,7 +128,9 @@ Webアプリケーション開発に特化した設定。
 
 ### autoApproveの設定
 
-```json
+既存サーバーの`autoApprove`に取り込む設定の抜粋です。
+
+```json excerpt
 {
   "mcpServers": {
     "server-name": {
@@ -141,16 +145,18 @@ Webアプリケーション開発に特化した設定。
 
 ### 条件付き有効化
 
+設定例では`development-only-server`を有効にし、`production-server`を無効にしています。
+
 ```json
 {
   "mcpServers": {
     "development-only-server": {
-      "disabled": false,  // 開発環境では有効
+      "disabled": false,
       "command": "uvx",
       "args": ["dev-server@latest"]
     },
     "production-server": {
-      "disabled": true,   // 開発環境では無効
+      "disabled": true,
       "command": "uvx",
       "args": ["prod-server@latest"]
     }

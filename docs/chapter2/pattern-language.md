@@ -422,9 +422,11 @@ const UserListContainer: React.FC = () => {
 **問題**: ロジックの再利用
 
 **解決策**:
-```typescript
+```tsx
+import { useState } from 'react';
+
 // カスタムフック
-const useLocalStorage = <T>(key: string, initialValue: T) => {
+const useLocalStorage = <T,>(key: string, initialValue: T) => {
   const [storedValue, setStoredValue] = useState<T>(() => {
     try {
       const item = window.localStorage.getItem(key);
@@ -448,7 +450,7 @@ const useLocalStorage = <T>(key: string, initialValue: T) => {
 };
 
 // 使用例
-const UserSettings: React.FC = () => {
+const UserSettings = () => {
   const [theme, setTheme] = useLocalStorage('theme', 'light');
   
   return (
