@@ -295,3 +295,7 @@ Pull Requestやフィードバックをお気軽にお送りください！
 **🏷️ バージョン**: v2.0  
 **📖 公式ドキュメント**: [kiro.dev/docs](https://kiro.dev/docs/)  
 **📧 お問い合わせ**: [GitHub Issues](https://github.com/yoshidashingo/getting-started-with-kiro/issues) でお気軽にどうぞ
+
+## ライセンス
+
+[MITライセンス](LICENSE)です。
