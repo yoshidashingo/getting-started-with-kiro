@@ -86,13 +86,17 @@ inclusion: always
 
 ファイルの適用条件を設定：
 
+front matterは、必ずファイルの1行目から書きます。前に空行やコメントがあると認識されません。
+
 - **`inclusion: always`**: 常に適用（デフォルト）
 - **`inclusion: fileMatch`**: 特定ファイルにマッチした時のみ適用
-  - `fileMatchPattern`と組み合わせて使用（例: `'*.tsx'`, `'src/**/*.js'`）
+  - `fileMatchPattern`と組み合わせて使用（例: `'**/*.tsx'`, `'src/**/*.js'`）
 - **`inclusion: manual`**: 手動で指定した時のみ適用
-  - チャットで`#`を使って明示的に参照する必要がある
+  - チャットで`#ファイル名`または`/ファイル名`を使って呼び出す
+- **`inclusion: auto`**: 依頼の内容が`description`に合うとKiroが判断した時に適用
+  - `name`と`description`が必須
 
-> 💡 **公式ドキュメント**: Steeringの詳細は [kiro.dev/docs](https://kiro.dev/docs/) を参照してください
+> 💡 **公式ドキュメント**: Steeringの詳細は [公式のSteeringガイド](https://kiro.dev/docs/steering/) を参照してください
 
 ## ステップ2: プロジェクト基本原則の定義
 
@@ -149,10 +153,10 @@ inclusion: always
 ## 技術スタック
 
 ### フロントエンド
-- **React 18+**: コンポーネントベースの開発
+- **React 19**: コンポーネントベースの開発
 - **TypeScript**: 型安全性の確保
 - **Tailwind CSS**: 効率的なスタイリング
-- **React Query**: サーバー状態管理
+- **TanStack Query v5**: サーバー状態管理
 
 ### バックエンド
 - **Node.js + Express**: JavaScript統一による開発効率
@@ -224,10 +228,10 @@ src/
 
 特定のファイルタイプにのみ適用する場合、`fileMatch`と`fileMatchPattern`を使用します：
 
-```markdown
+````markdown
 ---
 inclusion: fileMatch
-fileMatchPattern: '*.tsx'
+fileMatchPattern: '**/*.tsx'
 ---
 
 # React コンポーネント規約
@@ -262,6 +266,7 @@ export const UserCard: React.FC<UserCardProps> = ({
   // 実装
 };
 ```
+````
 
 ## ステップ4: アーキテクチャガイドの作成
 
@@ -296,7 +301,7 @@ Data Access Layer (API, Database)
 
 ### 状態管理
 - **ローカル状態**: useState, useReducer
-- **サーバー状態**: React Query
+- **サーバー状態**: TanStack Query v5
 - **グローバル状態**: Context API（最小限）
 
 ### API通信
@@ -311,7 +316,7 @@ export const userService = {
 
 // フックでビジネスロジックを管理
 export const useUser = (id: string) => {
-  return useQuery(['user', id], () => userService.getUser(id));
+  return useQuery({ queryKey: ['user', id], queryFn: () => userService.getUser(id) });
 };
 
 
@@ -348,7 +353,7 @@ export const useUser = (id: string) => {
 - **レスポンス**: 必要なデータのみ返却
 
 ### 測定指標
-- **Core Web Vitals**: LCP, FID, CLS
+- **Core Web Vitals**: LCP, INP, CLS
 - **API応答時間**: 95パーセンタイルで500ms以下
 - **データベースクエリ**: 100ms以下
 ```
@@ -359,7 +364,7 @@ export const useUser = (id: string) => {
 
 Steeringファイルから他のファイルを参照する機能を使うと、OpenAPI仕様やGraphQLスキーマなどの外部ファイルを低摩擦で活用できます：
 
-**構文**: `#[[file:<relative_file_name>]]`
+**構文**: `#[[file:ファイルのパス]]`（ワークスペースのルートからのパスを書く）
 
 ```markdown
 ---
@@ -395,15 +400,14 @@ GraphQLスキーマの定義：
 ```markdown
 ## 環境設定
 
-### 開発環境設定
-#[[file:.env.development]]
-
-### 本番環境設定
-#[[file:.env.production]]
+### 環境変数の一覧（値は含めない）
+#[[file:.env.example]]
 
 ### Docker設定
 #[[file:docker-compose.yml]]
 ```
+
+> ⚠️ **秘密情報を参照しない**: 参照したファイルの内容はAIモデルに渡されます。`.env`や`.env.production`は参照せず、値を空にした`.env.example`を使ってください。`docker-compose.yml`にもパスワードを直接書かないでください。
 
 ## ステップ6: チーム開発での活用
 
@@ -418,6 +422,8 @@ GraphQLスキーマの定義：
 ├── designer.md             # デザイナー向け
 └── qa-engineer.md          # QAエンジニア向け
 ```
+
+役割別のファイルは`inclusion: manual`にし、必要な人が`/frontend-developer`のように呼び出します。`always`にすると、全員に全役割のルールが適用されます。
 
 ### 6.2 プロジェクトフェーズ別設定
 
@@ -455,11 +461,10 @@ Steeringファイルの変更管理：
 ```bash
 # Steeringファイルの変更をコミット
 git add .kiro/steering/
-git commit -m "Update coding standards for TypeScript 5.0"
-
-# チームメンバーに変更を通知
-git push origin main
+git commit -m "Update coding standards for TypeScript"
 ```
+
+変更はブランチで作業し、プルリクエストでチームの確認を受けます。
 
 ### 7.2 定期的な見直し
 
@@ -511,7 +516,7 @@ inclusion: always
 小規模チーム向けのタスク管理Webアプリケーション
 
 ## 技術制約
-- React 18 + TypeScript必須
+- React 19 + TypeScript必須
 - Material-UI使用禁止（Tailwind CSS使用）
 - 外部API連携は最小限に
 
@@ -556,31 +561,25 @@ head -5 .kiro/steering/project-basics.md
 **原因**: 複数のSteeringファイルで矛盾する設定
 
 **解決方法**:
-```markdown
-# 優先順位を明記
----
-inclusion: always
-priority: high
----
+優先順位を付ける設定はありません。次のように矛盾そのものをなくします。
 
-# より具体的な条件を設定
----
-inclusion: fileMatch
-fileMatchPattern: 'src/components/**/*.tsx'
----
-```
+1. 同じ内容を扱うファイルを探す
+2. 残すルールを決め、もう一方から削除する
+3. 一部のファイルだけで異なるルールが必要なら、`fileMatch`で対象を限定し、「このファイルでは〇〇を優先する」と書く
+
+ワークスペース（`.kiro/steering/`）とグローバル（`~/.kiro/steering/`）が矛盾した場合は、ワークスペースが優先されます。
 
 #### 問題3: チーム内で設定が統一されない
 
 **原因**: Steeringファイルの共有不足
 
 **解決方法**:
-```bash
-# プロジェクトREADMEに記載
-echo "## Steeringファイル" >> README.md
-echo "開発前に .kiro/steering/ の内容を確認してください" >> README.md
+`.kiro/steering/`をGitで管理し、プロジェクトのREADMEに次のように書きます。
 
-# 新メンバー向けドキュメント作成
+```markdown
+## Steeringファイル
+
+開発前に`.kiro/steering/`の内容を確認してください。
 ```
 
 ## ベストプラクティス
@@ -642,16 +641,23 @@ Steeringファイルの活用により：
 
 ---
 
-<div align="center">
-
-| [← ⚙️ AWS MCP設定](aws-mcp-setup.md) | [🏠 目次](../../README.md) | [🏗️ パターン言語解説 →](pattern-language.md) |
-|:---:|:---:|:---:|
-
-</div>
-
----
-
 ### 🔗 関連リソース
 - [📁 Steeringテンプレート](../../templates/steering/)
 - [🏗️ パターン言語解説](pattern-language.md)
 - [🛠️ トラブルシューティング](../troubleshooting/common-issues.md)
+
+<!-- footer:start 自動生成。変更は scripts/update-footers.js -->
+
+---
+
+- **第2章** 3 / 7 ■■■□□□□
+- **全体** 6 / 13 ■■■■■■□□□□□□□
+- **読む時間の目安** 約7分（演習を除く）
+
+| 前のページ | 目次 | 次のページ |
+|:---|:---:|---:|
+| [← AWS MCP設定](aws-mcp-setup.md) | [🏠 目次](../../README.md) | [パターン言語解説 →](pattern-language.md) |
+
+[↑ このページの先頭へ戻る](#steeringファイルに設計原則を定義しよう)
+
+<!-- footer:end -->

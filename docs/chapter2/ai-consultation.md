@@ -23,7 +23,9 @@
 - **多角的な視点**: 様々な観点からのアドバイス
 - **豊富な知識**: 最新技術トレンドと実装パターン
 - **即座のフィードバック**: リアルタイムでの相談と改善
-- **客観的な評価**: 感情に左右されない技術的判断
+- **見落としの発見**: 自分では気付かなかった条件や代替案の提示
+
+> ⚠️ AIの回答には、誤りや古い情報が含まれることがあります。技術の選択や費用の見積もりは、公式の情報で確かめてから決めてください。
 
 ## 効果的なAI相談の基本原則
 
@@ -399,7 +401,7 @@ Node.js 22 以降で教材ルートから `node --test examples/notification/not
 ### AIからの回答例
 
 ```
-素晴らしいアイデアですね！以下の観点から分析します：
+以下の観点から分析します：
 
 実現可能性: ★★★★☆
 - 基本機能は十分実現可能
@@ -507,16 +509,23 @@ Node.js 22 以降で教材ルートから `node --test examples/notification/not
 
 ---
 
-<div align="center">
-
-| [← 🧪 Playwright MCP](../chapter1/playwright-mcp-testing.md) | [🏠 目次](../../README.md) | [⚙️ AWS MCP設定 →](aws-mcp-setup.md) |
-|:---:|:---:|:---:|
-
-</div>
-
----
-
 ### 🔗 関連リソース
 - [📋 Steering設計原則](steering-design-principles.md)
 - [🏗️ パターン言語解説](pattern-language.md)
 - [🛠️ トラブルシューティング](../troubleshooting/common-issues.md)
+
+<!-- footer:start 自動生成。変更は scripts/update-footers.js -->
+
+---
+
+- **第2章** 1 / 7 ■□□□□□□
+- **全体** 4 / 13 ■■■■□□□□□□□□□
+- **読む時間の目安** 約7分（演習を除く）
+
+| 前のページ | 目次 | 次のページ |
+|:---|:---:|---:|
+| [← Playwright MCP](../chapter1/playwright-mcp-testing.md) | [🏠 目次](../../README.md) | [AWS MCP設定 →](aws-mcp-setup.md) |
+
+[↑ このページの先頭へ戻る](#作りたいものをaiに相談しよう)
+
+<!-- footer:end -->

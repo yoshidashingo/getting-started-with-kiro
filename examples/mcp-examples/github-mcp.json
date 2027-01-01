@@ -1,17 +1,12 @@
 {
   "mcpServers": {
     "github": {
-      "command": "uvx",
-      "args": ["mcp-server-github@latest"],
-      "env": {
-        "GITHUB_TOKEN": "${GITHUB_TOKEN}",
-        "FASTMCP_LOG_LEVEL": "ERROR"
+      "url": "https://api.githubcopilot.com/mcp/readonly",
+      "headers": {
+        "Authorization": "Bearer ${GITHUB_PERSONAL_ACCESS_TOKEN}"
       },
       "disabled": false,
-      "autoApprove": [
-        "search_repositories",
-        "get_file_contents"
-      ]
+      "autoApprove": []
     }
   }
 }

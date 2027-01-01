@@ -91,7 +91,7 @@
     - _Requirements: 1.2, 1.3_
 
   - [ ] 5.3 状態管理の実装
-    - React Query の設定
+    - TanStack Query v5 の設定
     - 認証状態管理（useAuth フック）
     - API 通信の基盤実装
     - _Requirements: 1.1, 1.2, 1.3_

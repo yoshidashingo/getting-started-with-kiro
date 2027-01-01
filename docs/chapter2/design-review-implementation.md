@@ -237,7 +237,7 @@ Material-UIまたはTailwind CSSを使用してください。
 設計を基に実装タスクリストを作成してください。
 
 分割方針：
-- 1タスクは1-3日で完了可能
+- 1タスクは、1回で変更内容を確認できる大きさ
 - 依存関係を明確にする
 - テスト可能な単位で分割
 - 段階的にリリース可能
@@ -318,7 +318,15 @@ Material-UIまたはTailwind CSSを使用してください。
 
 ### 4.2 GitHub Actions設定
 
-GitHub Actionsワークフローの作成：
+GitHub Actionsワークフローの例です。次の準備が済んだプロジェクトを前提にしています。
+
+- `package-lock.json`があり、`lint`、`type-check`、`db:migrate`、`test:unit`、`test:integration`、`build`、`test:e2e`の各スクリプトを`package.json`に定義している
+- E2EテストにPlaywrightを使い、テストの設定でアプリを起動している
+- AWSにECRリポジトリ`task-app`と、ECSのクラスター`staging`、サービス`task-app`がある
+- ECSのタスク定義が、イメージのタグ`staging`を参照している
+- GitHubのOIDCを信頼するIAMロールを作り、ARNをリポジトリの変数`AWS_ROLE_ARN`に登録している
+
+AWSの準備がない場合は、`deploy-staging`を削除してテストだけを使ってください。
 
 ```yaml
 # .github/workflows/ci-cd.yml
@@ -326,9 +334,17 @@ name: CI/CD Pipeline
 
 on:
   push:
-    branches: [ main, develop ]
+    branches: [ main ]
   pull_request:
     branches: [ main ]
+
+# 同じブランチの実行を1つずつ進め、古い版が後からデプロイされるのを防ぐ
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
 
 jobs:
   test:
@@ -336,22 +352,28 @@ jobs:
     
     services:
       postgres:
-        image: postgres:13
+        image: postgres:17
         env:
           POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: test
+        ports:
+          - 5432:5432
         options: >-
           --health-cmd pg_isready
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
     
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/test
+    
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v7
     
     - name: Setup Node.js
-      uses: actions/setup-node@v3
+      uses: actions/setup-node@v7
       with:
-        node-version: '18'
+        node-version: '24'
         cache: 'npm'
     
     - name: Install dependencies
@@ -363,18 +385,20 @@ jobs:
     - name: Run type checking
       run: npm run type-check
     
+    - name: Run database migrations
+      run: npm run db:migrate
+    
     - name: Run unit tests
       run: npm run test:unit
-      env:
-        DATABASE_URL: postgresql://postgres:postgres@localhost:5432/test
     
     - name: Run integration tests
       run: npm run test:integration
-      env:
-        DATABASE_URL: postgresql://postgres:postgres@localhost:5432/test
     
     - name: Build application
       run: npm run build
+    
+    - name: Install browsers
+      run: npx playwright install --with-deps chromium
     
     - name: Run E2E tests
       run: npm run test:e2e
@@ -382,54 +406,54 @@ jobs:
   security-scan:
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v7
     
     - name: Run security audit
       run: npm audit --audit-level high
-    
-    - name: Run dependency check
-      uses: securecodewarrior/github-action-add-sarif@v1
-      with:
-        sarif-file: 'security-scan-results.sarif'
 
   deploy-staging:
     needs: [test, security-scan]
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/develop'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      id-token: write
     
     steps:
-    - uses: actions/checkout@v3
+    - uses: actions/checkout@v7
+    
+    # 実行の順番は保証されないので、main の先端でない古いコミットはここで失敗させる
+    - name: Check that this commit is still the latest
+      run: |
+        latest=$(git ls-remote origin refs/heads/main | cut -f1)
+        test "$latest" = "$GITHUB_SHA" || { echo "古いコミットのためデプロイしません"; exit 1; }
     
     - name: Configure AWS credentials
-      uses: aws-actions/configure-aws-credentials@v2
+      uses: aws-actions/configure-aws-credentials@v6
       with:
-        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        role-to-assume: ${{ vars.AWS_ROLE_ARN }}
         aws-region: ap-northeast-1
+    
+    - name: Log in to Amazon ECR
+      id: ecr
+      uses: aws-actions/amazon-ecr-login@v2
+    
+    - name: Build and push image
+      env:
+        IMAGE: ${{ steps.ecr.outputs.registry }}/task-app:staging
+      run: |
+        docker build -t "$IMAGE" .
+        docker push "$IMAGE"
     
     - name: Deploy to staging
       run: |
-        # Docker build and push
-        docker build -t task-app:staging .
-        docker tag task-app:staging $AWS_ACCOUNT_ID.dkr.ecr.ap-northeast-1.amazonaws.com/task-app:staging
-        docker push $AWS_ACCOUNT_ID.dkr.ecr.ap-northeast-1.amazonaws.com/task-app:staging
-        
-        # ECS deployment
         aws ecs update-service --cluster staging --service task-app --force-new-deployment
-
-  deploy-production:
-    needs: [test, security-scan]
-    runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
-    
-    steps:
-    - uses: actions/checkout@v3
-    
-    - name: Deploy to production
-      run: |
-        # Production deployment with blue-green strategy
-        echo "Deploying to production..."
+        aws ecs wait services-stable --cluster staging --services task-app
 ```
+
+この例は、`staging`タグを毎回上書きする簡単な構成です。古い実行を「Re-run」すると、古い版がデプロイされます。
+
+本番へのデプロイは、この例に含めていません。実際の処理を書かずに成功と表示するジョブを置くと、デプロイされていないことに気付けないためです。本番では、承認の手順、コミットごとに異なるイメージのタグ、失敗時の戻し方を決めてから追加します。
 
 ### 4.3 品質ゲートの設定
 
@@ -796,7 +820,7 @@ jobs:
 
 **解決方法**:
 ```
-- テストの安定化（待機時間、モック使用）
+- テストの安定化（完了を表す条件を待つ。固定の待ち時間は使わない）
 - 環境の統一（Docker化）
 - パイプラインの段階的改善
 - 監視とアラートの強化
@@ -868,16 +892,23 @@ jobs:
 
 ---
 
-<div align="center">
-
-| [← 🏗️ パターン言語解説](pattern-language.md) | [🏠 目次](../../README.md) | [🔀 Git PR →](git-pr-workflow.md) |
-|:---:|:---:|:---:|
-
-</div>
-
----
-
 ### 🔗 関連リソース
 - [📁 CI/CDテンプレート](../../templates/cicd/)
 - [🛠️ トラブルシューティング](../troubleshooting/common-issues.md)
 - [❓ FAQ](../troubleshooting/faq.md)
+
+<!-- footer:start 自動生成。変更は scripts/update-footers.js -->
+
+---
+
+- **第2章** 5 / 7 ■■■■■□□
+- **全体** 8 / 13 ■■■■■■■■□□□□□
+- **読む時間の目安** 約5分（演習を除く）
+
+| 前のページ | 目次 | 次のページ |
+|:---|:---:|---:|
+| [← パターン言語解説](pattern-language.md) | [🏠 目次](../../README.md) | [実装とテスト →](implementation-testing.md) |
+
+[↑ このページの先頭へ戻る](#設計レビュー実装フローガイド)
+
+<!-- footer:end -->

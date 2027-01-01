@@ -13,7 +13,7 @@
 
 - 前のセクションでテトリスゲームが完成していること
 - Kiroがインストールされていること
-- Node.jsがインストールされていること（Playwright用）
+- Node.js 20以上がインストールされていること（`node --version`で確認）
 
 ## MCPとは
 
@@ -30,61 +30,54 @@
 
 ### Playwright MCPの特徴
 
-- **ブラウザ自動化**: Chrome、Firefox、Safariでの自動テスト
-- **E2Eテスト**: エンドツーエンドのユーザーシナリオテスト
-- **スクリーンショット**: 視覚的な確認とデバッグ
-- **レポート**: 詳細なテスト結果レポート
+- **ブラウザ操作**: Kiroがページを開き、クリックやキー入力を行う
+- **画面の確認**: ページの構造やスクリーンショットを読み取る
+- **対応ブラウザ**: Chromium、Firefox、WebKit（Safariと同じ系統のエンジン）
+
+Playwright MCPは、Kiroがその場でブラウザを操作するための道具です。何度も同じ内容を検査するテストは、`@playwright/test`のテストコードとしてファイルに残します。この章では、MCPで動きを確かめてからテストコードを作ります。
 
 ## ステップ1: MCP設定の準備
 
 ### 1.1 設定ファイルの確認
 
-Kiroのワークスペース設定を確認します：
+MCPの設定は、プロジェクトの`.kiro/settings/mcp.json`に書きます。
 
-```
-.kiro/settings/mcp.json ファイルを確認してください。
-もし存在しない場合は、MCP設定を作成する必要があります。
-```
+`Cmd/Ctrl + Shift + P`でコマンドパレットを開き、`Kiro: Open workspace MCP config (JSON)`を実行します。ファイルが開かない場合は、エディタで`.kiro/settings`フォルダと`mcp.json`を作ります。
+
+> 📝 `.kiro/settings/`は、エージェントからの書き込みが禁止されています。Kiroに頼まず、自分で編集してください。
 
 ### 1.2 Playwright MCPの設定
 
-Kiroのチャットで以下のように入力：
+次の内容を保存します。すでに別のサーバーを設定している場合は、`mcpServers`の中に`playwright`の部分だけを追加します。
 
-```
-Playwright MCPを設定したいです。
-.kiro/settings/mcp.json にPlaywright MCPの設定を追加してください。
-```
-
-**期待される設定例**:
 ```json
 {
   "mcpServers": {
     "playwright": {
-      "command": "uvx",
-      "args": ["mcp-server-playwright"],
-      "env": {
-        "FASTMCP_LOG_LEVEL": "ERROR"
-      },
+      "command": "npx",
+      "args": ["-y", "@playwright/mcp@latest"],
       "disabled": false,
-      "autoApprove": [
-        "mcp_playwright_mcp_server_chrome_browser_navigate",
-        "mcp_playwright_mcp_server_chrome_browser_snapshot",
-        "mcp_playwright_mcp_server_chrome_browser_click",
-        "mcp_playwright_mcp_server_chrome_browser_type"
-      ]
+      "autoApprove": []
     }
   }
 }
 ```
 
+パッケージ名が`@playwright/mcp`であることを確かめます。似た名前の別パッケージを使わないでください。`autoApprove`が空なら、Kiroはツールを使うたびに確認します。
+
 ### 1.3 設定の確認
 
-設定が正しく適用されたことを確認：
+ファイルを保存すると、Kiroが自動で接続します。
+
+1. KiroパネルのMCPサーバー一覧で、`playwright`が接続済みになっていることを確認します。
+2. チャットで次のように頼みます。
 
 ```
-MCP設定が正しく適用されているか確認してください。
-Playwright MCPが利用可能になっているか教えてください。
+Playwright MCPのbrowser_navigateでhttps://example.comを開き、
+browser_snapshotでページの見出しを教えてください。
 ```
+
+3. ツールの実行を承認し、`browser_navigate`が呼び出されて「Example Domain」と返れば成功です。
 
 ## ステップ2: テスト環境の準備
 
@@ -94,7 +87,9 @@ Playwright MCPが利用可能になっているか教えてください。
 
 ```bash
 cd tetris-game
-python -m http.server 8000
+
+# macOS / Linux（Windowsではpython3をpyに変える）
+python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
 ブラウザで `http://localhost:8000` にアクセスして、ゲームが正常に動作することを確認してください。
@@ -121,7 +116,11 @@ Playwright MCPを使って、テトリスゲーム（http://localhost:8000）の
 1. ページが正しく読み込まれること
 2. ゲームキャンバスが表示されること
 3. スコア表示エリアが存在すること
+
+MCPで画面を確認してから、@playwright/testのテストコードをtetris-gameの外のtestsフォルダに作ってください。
 ```
+
+ゲームの盤面はCanvasに描かれるため、ページの構造からは読み取れません。盤面の確認にはスクリーンショットを使います。
 
 ### 3.2 テストの実行
 
@@ -136,9 +135,9 @@ Kiroがテストを作成したら、実行してみましょう：
 
 テスト実行後の結果を確認：
 
-- **成功したテスト**: 緑色で表示
-- **失敗したテスト**: 赤色で表示、エラー詳細を確認
-- **スクリーンショット**: 失敗時の画面状態を確認
+- 実行されたテストの件数と、成功・失敗の件数
+- 失敗したテストのエラーメッセージ
+- Kiroの説明だけでなく、`npx playwright test`の出力そのもの
 
 ## ステップ4: インタラクティブなテストの作成
 
@@ -152,7 +151,8 @@ Kiroがテストを作成したら、実行してみましょう：
 1. 左矢印キーでブロックが左に移動すること
 2. 右矢印キーでブロックが右に移動すること
 3. 上矢印キーでブロックが回転すること
-4. スペースキーで高速落下すること
+4. 下矢印キーで高速落下すること
+5. Pキーで一時停止し、もう一度押すと再開すること
 ```
 
 ### 4.2 ゲーム状態のテスト
@@ -209,9 +209,11 @@ Kiroがテストを作成したら、実行してみましょう：
 定期的なテスト実行の設定：
 
 ```
-ファイル変更時に自動的にテストが実行されるよう設定してください。
-Kiro Hooksを使用して実現してください。
+Specのタスクが完了するたびにnpx playwright testを実行するHookを、
+.kiro/hooks/に作ってください。
 ```
+
+ファイル系のHookは、エージェントがファイルを変更したときだけ動きます。自分で編集したときは、手動でテストを実行してください。詳しくは[Hooksガイド](../features/hooks-guide.md)を参照してください。
 
 ## ステップ6: 高度なテスト技法
 
@@ -244,9 +246,11 @@ Kiro Hooksを使用して実現してください。
 複数ブラウザでのテスト：
 
 ```
-Chrome、Firefox、Safariでのクロスブラウザテストを設定してください。
+Chromium、Firefox、WebKitでのクロスブラウザテストを設定してください。
 各ブラウザでの動作差異を確認してください。
 ```
+
+PlaywrightのWebKitは、Safariそのものではありません。Safariで公開する前には、実際のSafariでも確認してください。
 
 ## ステップ7: テスト結果の分析と改善
 
@@ -321,9 +325,9 @@ Playwright MCPでよく発生する問題と解決方法を教えてください
 3. 設定に関する問題
 ```
 
-## 学習の振り返り
+## ステップ9: 学習の振り返り
 
-### 8.1 MCPの理解
+### 9.1 MCPの理解
 
 今回学んだMCPの概念：
 
@@ -331,7 +335,7 @@ Playwright MCPでよく発生する問題と解決方法を教えてください
 - **自動化の価値**: 手動テストからの脱却
 - **品質向上**: 継続的なテスト実行による品質保証
 
-### 8.2 Playwrightの活用
+### 9.2 Playwrightの活用
 
 Playwrightテストで学んだこと：
 
@@ -339,7 +343,7 @@ Playwrightテストで学んだこと：
 - **自動化の効果**: 効率的な品質管理
 - **継続的改善**: テスト結果に基づく改善サイクル
 
-### 8.3 次のステップ
+### 9.3 次のステップ
 
 さらなる学習のために：
 
@@ -357,12 +361,14 @@ Playwrightテストで学んだこと：
 
 **解決方法**:
 ```bash
-# 設定ファイルの確認
-cat .kiro/settings/mcp.json
+# JSONの構文を確認（Windowsではpython3をpyに変える）
+python3 -m json.tool .kiro/settings/mcp.json
 
-# Kiroの再起動
-# 設定の再読み込み
+# Node.jsのバージョンを確認（20以上が必要）
+node --version
 ```
+
+問題がなければファイルを保存し直し、出力パネルの「Kiro - MCP Logs」でエラーを確認します。
 
 #### 問題2: テストが不安定
 
@@ -370,10 +376,10 @@ cat .kiro/settings/mcp.json
 
 **解決方法**:
 ```
-適切な待機時間の設定：
-- 要素の読み込み待機
-- アニメーション完了の待機
-- 非同期処理の完了待機
+固定時間の待機（waitForTimeout）をやめ、状態を待つ：
+- 要素が表示されるまで待つ（expect(...).toBeVisible()）
+- 表示内容が変わるまで待つ（expect(...).toHaveText()）
+- テストごとにゲームを最初の状態に戻す
 ```
 
 #### 問題3: ブラウザが起動しない
@@ -382,9 +388,11 @@ cat .kiro/settings/mcp.json
 
 **解決方法**:
 ```bash
-# 必要な依存関係のインストール
+# ブラウザのインストール
 npx playwright install
-npx playwright install-deps
+
+# Linuxだけ: OSの依存パッケージもインストール
+npx playwright install --with-deps
 ```
 
 ## まとめ
@@ -415,16 +423,23 @@ MCPを活用することで、開発プロセスに自動テストをシーム�
 
 ---
 
-<div align="center">
-
-| [← 🎮 テトリス作成](tetris-tutorial.md) | [🏠 目次](../../README.md) | [💡 AI相談 →](../chapter2/ai-consultation.md) |
-|:---:|:---:|:---:|
-
-</div>
-
----
-
 ### 🔗 関連リソース
 - [⚙️ MCP設定テンプレート](../../templates/mcp/)
 - [🛠️ トラブルシューティング](../troubleshooting/common-issues.md)
 - [❓ FAQ](../troubleshooting/faq.md)
+
+<!-- footer:start 自動生成。変更は scripts/update-footers.js -->
+
+---
+
+- **第1章** 3 / 3 ■■■
+- **全体** 3 / 13 ■■■□□□□□□□□□□
+- **読む時間の目安** 約8分（演習を除く）
+
+| 前のページ | 目次 | 次のページ |
+|:---|:---:|---:|
+| [← テトリス作成](tetris-tutorial.md) | [🏠 目次](../../README.md) | [AI相談 →](../chapter2/ai-consultation.md) |
+
+[↑ このページの先頭へ戻る](#playwright-mcpでテストしてみよう)
+
+<!-- footer:end -->

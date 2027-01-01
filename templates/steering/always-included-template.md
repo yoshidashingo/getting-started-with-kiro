@@ -22,7 +22,8 @@ inclusion: always
 - [原則3]
 
 ## 外部リソース参照
-必要に応じて外部ファイルを参照できます：
+外部ファイルを参照する場合は、次の行を実在するファイルに書き換えます。
+パスはワークスペースのルートから書きます。使わない行は削除してください。
 
-#[[file:../docs/architecture.md]]
-#[[file:../docs/api-spec.yaml]]
+#[[file:docs/architecture.md]]
+#[[file:docs/api-spec.yaml]]

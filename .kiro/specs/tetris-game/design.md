@@ -182,7 +182,7 @@ const gameState = {
 ```javascript
 // 無効なキー入力の無視
 function handleKeyDown(event) {
-  const validKeys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '];
+  const validKeys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'p'];
   if (!validKeys.includes(event.key)) {
     return; // 無効なキーは無視
   }
@@ -290,9 +290,9 @@ function displayScore(score) {
 
 ```javascript
 // キー入力の検証
-function isValidInput(keyCode) {
-  const allowedKeys = [37, 38, 39, 40, 32]; // 矢印キー、スペース
-  return allowedKeys.includes(keyCode);
+function isValidInput(code) {
+  const allowedKeys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'KeyP'];
+  return allowedKeys.includes(code);
 }
 ```
 

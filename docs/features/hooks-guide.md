@@ -2,565 +2,304 @@
 
 ## 概要
 
-**Kiro Hooks**は、特定のイベントが発生した際に自動的にエージェント実行を開始する機能です。ファイル保存時のテスト実行、翻訳ファイル更新時の他言語同期など、開発ワークフローを自動化できます。
+**Hooks**は、Kiroのセッションで特定のイベントが起きたときに、シェルコマンドやエージェントへの指示を自動で実行する機能です。たとえば、Kiroがファイルを変更した直後に型チェックを走らせ、失敗した内容をそのままKiroに直させることができます。
 
-## Hooksの基本概念
+このページはKiro IDE 1.0以降の形式（`.kiro/hooks/*.json`）を説明します。
 
-### Hooksとは
+> ⚠️ **ファイル系のHookは、エージェントがファイルを変更したときだけ動きます。** エディタで自分が編集して保存しても動きません。自分の保存に反応させたい処理は、エディタの保存時フォーマットやテストツールのwatchモードを使ってください。
 
-Hooksは、以下のようなイベントをトリガーとして、Kiroのエージェント実行を自動的に開始する仕組みです：
-
-- **ファイル保存時**: コードを保存したタイミング
-- **手動トリガー**: ボタンクリックやコマンド実行
-- **その他のイベント**: プロジェクト固有のカスタムイベント
-
-### 主な用途
+## 仕組み
 
 ```mermaid
 graph LR
-    A[イベント発生] --> B[Hook トリガー]
-    B --> C[エージェント実行]
-    C --> D[結果通知]
-    
-    E[ファイル保存] --> B
-    F[ボタンクリック] --> B
-    G[カスタムイベント] --> B
-    
-    style B fill:#ff9800
-    style C fill:#4caf50
+    A[イベント発生] --> B{matcherに一致?}
+    B -->|Yes| C[アクションを実行]
+    B -->|No| D[何もしない]
+    C --> E[command: シェルコマンド]
+    C --> F[agent: エージェントへの指示]
 ```
 
-**活用例：**
-- ファイル保存時にテストを自動実行
-- 翻訳ファイル更新時に他言語も自動更新
-- 手動トリガーでREADMEのスペルチェック実行
-- コミット前にコード品質チェック
+Hookは、次の3つで決まります。
 
-## Hooksの設定方法
+- **trigger**: いつ動くか
+- **matcher**: どの対象で動くか（省略するとすべて）
+- **action**: 何をするか
 
-### 方法1: エクスプローラービューから設定
+## Hookの作り方
 
-1. **Agent Hooksセクションを開く**
-   - Kiroのエクスプローラービューで「Agent Hooks」セクションを探す
-   - 既存のHooksが一覧表示される
+### 方法1: Kiroに頼む
 
-2. **新しいHookを作成**
-   - 「+」ボタンまたは「Create Hook」をクリック
-   - Hook設定画面が開く
+1. Kiroパネルの「Agent Hooks」セクションを開きます。
+2. 「+」をクリックし、「Ask Kiro to create a hook」を選びます。
+3. チャットで、やりたいことを書きます。
 
-3. **Hook設定を入力**
-   - Hook名
-   - トリガー条件
-   - 実行するプロンプト
-   - 対象ファイルパターン
-
-### 方法2: コマンドパレットから設定
-
-1. **コマンドパレットを開く**
-   - macOS: `Cmd + Shift + P`
-   - Windows/Linux: `Ctrl + Shift + P`
-
-2. **「Open Kiro Hook UI」を検索**
-   - コマンドパレットに「MCP」または「Hook」と入力
-   - 「Open Kiro Hook UI」を選択
-
-3. **Hook UIで設定**
-   - ビジュアルインターフェースでHookを設定
-
-## Hook設定の詳細
-
-### 基本設定項目
-
-```yaml
-# Hook設定の例
-name: "Run Tests on Save"
-trigger: "onSave"
-filePattern: "src/**/*.{ts,tsx}"
-prompt: |
-  変更されたファイルに関連するテストを実行してください。
-  
-  実行手順:
-  1. 変更されたファイルを特定
-  2. 関連するテストファイルを検索
-  3. テストを実行
-  4. 結果をサマリー表示
-enabled: true
+```
+TypeScriptファイルを変更したら、npx tsc --noEmitを実行するHookを作ってください。
 ```
 
-### トリガータイプ
+4. `.kiro/hooks/`に作られたJSONファイルを開き、`trigger`、`matcher`、`command`を確かめます。
 
-#### 1. onSave（ファイル保存時）
+### 方法2: JSONファイルを書く
 
-```yaml
-name: "Auto Test on Save"
-trigger: "onSave"
-filePattern: "src/**/*.ts"
-prompt: |
-  保存されたファイルのテストを実行してください。
+`.kiro/hooks/type-check.json`を作ります。
+
+```json
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "TypeScript type check",
+      "trigger": "PostFileSave",
+      "matcher": "^src/.*\\.(ts|tsx)$",
+      "action": {
+        "type": "command",
+        "command": "npx tsc --noEmit 1>&2"
+      },
+      "timeout": 120
+    }
+  ]
+}
 ```
 
-**使用例：**
-- ユニットテストの自動実行
-- リントチェック
-- 型チェック
-- フォーマット確認
+この例は、TypeScriptを導入済みのプロジェクトで使えます。
 
-#### 2. manual（手動トリガー）
+`1>&2`は、型エラーの内容をKiroに渡すための指定です。失敗したコマンドからKiroに渡るのは標準エラー出力だけですが、`tsc`はエラーを標準出力に書きます。
 
-```yaml
-name: "Spell Check README"
-trigger: "manual"
-filePattern: "README.md"
-prompt: |
-  README.mdのスペルチェックと文法チェックを実行してください。
-  
-  確認項目:
-  - スペルミス
-  - 文法エラー
-  - リンク切れ
-  - フォーマットの一貫性
+ファイル名は自由です。1つのファイルに複数のHookを書くこともできます。
+
+### 動作を確かめる
+
+1. 新しいチャットを開きます。
+2. Kiroに`src/`配下のTypeScriptファイルを1つ変更させます。
+3. Hookが動いたことをチャットで確かめます。
+4. 動かない場合は、出力パネルのKiroのログを確認します。
+
+## 設定項目
+
+| 項目 | 必須 | 内容 |
+|---|:---:|---|
+| `version` | ✓ | 現在は`"v1"` |
+| `hooks[].name` | ✓ | Hookの名前 |
+| `hooks[].description` | | 説明 |
+| `hooks[].trigger` | ✓ | 起動するイベント。大文字と小文字を区別して書く |
+| `hooks[].matcher` | | 対象を絞る条件。ファイル系では**パスに対する正規表現** |
+| `hooks[].action.type` | ✓ | `"command"`または`"agent"` |
+| `hooks[].action.command` | commandのとき | プロジェクトのルートで実行するコマンド |
+| `hooks[].action.prompt` | agentのとき | エージェントに渡す指示 |
+| `hooks[].timeout` | | コマンドの制限時間（秒）。既定は60、`0`で無制限 |
+| `hooks[].enabled` | | `false`で無効化。既定は`true` |
+
+### トリガー
+
+| trigger | 動くタイミング | matcherの対象 | 止められるか |
+|---|---|---|:---:|
+| `SessionStart` | セッションの開始 | なし | |
+| `UserPromptSubmit` | メッセージの送信 | 送信した文章 | ✓ |
+| `PreToolUse` | ツールの実行前 | ツール名 | ✓ |
+| `PostToolUse` | ツールの実行後 | ツール名 | |
+| `PostFileCreate` | エージェントによるファイルの作成 | ファイルパス | |
+| `PostFileSave` | エージェントによるファイルの変更 | ファイルパス | |
+| `PostFileDelete` | エージェントによるファイルの削除 | ファイルパス | |
+| `PreTaskExec` | Specのタスクの開始前 | なし | ✓ |
+| `PostTaskExec` | Specのタスクの完了後 | なし | |
+| `Stop` | エージェントの応答の完了 | なし | |
+
+すべての一覧は[公式のHook types](https://kiro.dev/docs/hooks/types/)で確認できます。
+
+### matcherの書き方
+
+ファイル系のトリガーでは、glob（`src/**/*.ts`）ではなく正規表現を書きます。JSONの中では`\`を`\\`と書きます。
+
+| 対象 | matcher |
+|---|---|
+| すべての`.ts`と`.tsx` | `\\.(ts\|tsx)$` |
+| `src/`配下の`.ts` | `^src/.*\\.ts$` |
+| `package.json`だけ | `(^\|/)package\\.json$` |
+| テスト以外の`.ts` | `^(?!.*\\.test\\.ts$).*\\.ts$` |
+
+### 2種類のアクション
+
+| 種類 | 向いている処理 | 注意 |
+|---|---|---|
+| `command` | テスト、リント、型チェックなど結果が決まる処理 | クレジットを消費せず、比較的速い |
+| `agent` | レビューや文書の更新など判断が必要な処理 | 新しいエージェント処理が始まり、**クレジットを消費する** |
+
+`command`には、イベントの情報がJSONで標準入力に渡されます。ファイル系のトリガーでは、コマンドの中で`{{filePath}}`も使えます。
+
+コマンドが終了コード0で終わると標準出力が、それ以外で終わると標準エラー出力がエージェントに渡されます。失敗の内容を標準出力に書くツールでは、コマンドの最後に`1>&2`を付けます。表で「止められる」としたトリガーでは、終了コード2で元の操作を止められます。
+
+## 実践例
+
+どの例も`.kiro/hooks/`にJSONファイルとして保存します。
+
+### 例1: 変更したファイルを整形する
+
+Prettierを導入済みのプロジェクトで使います。
+
+```json
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Format changed file",
+      "trigger": "PostFileSave",
+      "matcher": "\\.(ts|tsx|css)$",
+      "action": {
+        "type": "command",
+        "command": "npx prettier --write \"{{filePath}}\""
+      }
+    }
+  ]
+}
 ```
 
-**使用例：**
-- ドキュメントのレビュー
-- コード品質の総合チェック
-- デプロイ前の最終確認
-- パフォーマンス分析
+### 例2: タスクが終わるたびにテストを実行する
 
-#### 3. custom（カスタムイベント）
+ファイルを変更するたびに全テストを走らせると時間がかかります。Specのタスクの完了時にまとめて実行します。
 
-```yaml
-name: "Update Translations"
-trigger: "custom"
-event: "translationUpdate"
-filePattern: "locales/en/**/*.json"
-prompt: |
-  英語の翻訳ファイルが更新されました。
-  他の言語の翻訳ファイルも更新してください。
-  
-  対象言語: ja, zh, ko, fr, de
+```json
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Run tests after each task",
+      "trigger": "PostTaskExec",
+      "action": {
+        "type": "command",
+        "command": "npm test 1>&2"
+      },
+      "timeout": 300
+    }
+  ]
+}
 ```
 
-### ファイルパターン
+### 例3: 翻訳ファイルの不足を確認する
 
-```yaml
-# 特定のディレクトリ
-filePattern: "src/components/**/*.tsx"
-
-# 複数の拡張子
-filePattern: "src/**/*.{ts,tsx,js,jsx}"
-
-# 特定のファイル名
-filePattern: "**/package.json"
-
-# 除外パターン
-filePattern: "src/**/*.ts"
-excludePattern: "**/*.test.ts"
-
-# ルートディレクトリのファイル
-filePattern: "*.md"
+```json
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Check translation keys",
+      "trigger": "PostFileSave",
+      "matcher": "^locales/en/.*\\.json$",
+      "action": {
+        "type": "agent",
+        "prompt": "変更された英語の翻訳ファイルとlocales/jaの同名ファイルを比べ、不足しているキーを一覧にしてください。ファイルは変更しないでください。"
+      }
+    }
+  ]
+}
 ```
 
-## 実践的なHook例
+`agent`にファイルの変更を頼むと、その変更でまたHookが動くことがあります。この例のように、`matcher`に一致するファイルは変更させないでください。
 
-### 例1: テスト自動実行Hook
+## 必要なときだけ実行したい場合
 
-```yaml
-name: "Auto Run Tests"
-trigger: "onSave"
-filePattern: "src/**/*.{ts,tsx}"
-excludePattern: "**/*.test.{ts,tsx}"
-prompt: |
-  #File {savedFile}
-  
-  このファイルに関連するテストを実行してください。
-  
-  手順:
-  1. 対応するテストファイルを探す
-  2. テストを実行
-  3. 失敗したテストがあれば詳細を表示
-  4. カバレッジ情報を表示
-  
-  テストコマンド: npm test -- {testFile}
-enabled: true
+IDE 1.0以降では、手動で起動するHookを新しく作れません。代わりに、手動で呼び出すSteeringファイルを使います。
+
+`.kiro/steering/pre-commit-check.md`を作ります。
+
+```markdown
+---
+inclusion: manual
+---
+
+# コミット前の確認
+
+現在のGit差分について、次の項目を確認して結果を報告してください。ファイルは変更しないでください。
+
+1. テストとリントが通るか
+2. デバッグ用のログが残っていないか
+3. 秘密情報が含まれていないか
+
+問題がなければ、コミットメッセージの案を出してください。
 ```
 
-**動作:**
-1. `src/utils/validator.ts`を保存
-2. Hookが自動的にトリガー
-3. `src/utils/validator.test.ts`を実行
-4. 結果を通知
+チャットで`/pre-commit-check`と入力すると実行できます。詳しくは[Steering高度ガイド](steering-advanced.md)を参照してください。
 
-### 例2: 翻訳同期Hook
+## チームで共有する
 
-```yaml
-name: "Sync Translations"
-trigger: "onSave"
-filePattern: "locales/en/**/*.json"
-prompt: |
-  #File {savedFile}
-  
-  英語の翻訳ファイルが更新されました。
-  他の言語の翻訳ファイルも同期してください。
-  
-  対象言語:
-  - 日本語 (ja)
-  - 中国語 (zh)
-  - 韓国語 (ko)
-  
-  手順:
-  1. 変更されたキーを特定
-  2. 各言語の対応するファイルを更新
-  3. 翻訳が必要な新しいキーをマーク
-  4. 変更サマリーを表示
-enabled: true
-```
+`.kiro/hooks/`をGitで管理すると、チーム全員が同じHookを使えます。Hookは各自のPCでコマンドを実行するので、次の点を守ってください。
 
-### 例3: コード品質チェックHook
+- Hookの追加と変更は、コードと同じようにレビューする
+- 知らないリポジトリを開くときは、先に`.kiro/hooks/`の`command`を読む
+- トークンやパスワードをHookのファイルに書かない
+- コミットやマージの条件は、各自のHookではなくCIで強制する
 
-```yaml
-name: "Code Quality Check"
-trigger: "manual"
-filePattern: "src/**/*.{ts,tsx}"
-prompt: |
-  #Folder src/
-  #Problems
-  
-  コード品質の総合チェックを実行してください。
-  
-  チェック項目:
-  1. ESLint警告の確認
-  2. TypeScript型エラーの確認
-  3. 複雑度の高い関数の特定
-  4. 重複コードの検出
-  5. セキュリティ脆弱性のスキャン
-  
-  各項目について:
-  - 問題の数
-  - 重要度
-  - 修正提案
-  
-  を報告してください。
-enabled: true
-```
+## 0.xのHookを移行する
 
-### 例4: ドキュメント更新Hook
+0.xの`.kiro.hook`ファイルは、「Agent Hooks」パネルに表示されるアップグレードのバッジをクリックすると新しい形式に変換できます。0.xで作った手動Hookには「legacy」と表示され、引き続きパネルから実行できます。
 
-```yaml
-name: "Update API Docs"
-trigger: "onSave"
-filePattern: "src/api/**/*.ts"
-prompt: |
-  #File {savedFile}
-  
-  APIエンドポイントが変更されました。
-  ドキュメントを更新してください。
-  
-  更新対象:
-  1. docs/api/endpoints.md
-  2. openapi.yaml
-  3. README.md (必要に応じて)
-  
-  手順:
-  1. 変更されたエンドポイントを特定
-  2. ドキュメントの該当箇所を更新
-  3. 例示コードを更新
-  4. 変更履歴に記録
-enabled: true
-```
-
-### 例5: Git コミット前チェックHook
-
-```yaml
-name: "Pre-commit Check"
-trigger: "manual"
-filePattern: "**/*"
-prompt: |
-  #Git Diff
-  
-  コミット前の最終チェックを実行してください。
-  
-  チェック項目:
-  1. 全てのテストが通過しているか
-  2. リント警告がないか
-  3. コンソールログが残っていないか
-  4. TODOコメントが追加されていないか
-  5. 機密情報が含まれていないか
-  
-  問題があれば詳細を報告し、
-  問題なければコミットメッセージの提案をしてください。
-enabled: true
-```
-
-## Hook実行の制御
-
-### 有効/無効の切り替え
-
-```yaml
-# Hookを無効化
-enabled: false
-
-# Hookを有効化
-enabled: true
-```
-
-### 条件付き実行
-
-```yaml
-name: "Conditional Test"
-trigger: "onSave"
-filePattern: "src/**/*.ts"
-prompt: |
-  #File {savedFile}
-  
-  IF ファイルサイズが100行以上 THEN
-    完全なテストスイートを実行
-  ELSE
-    クイックテストのみ実行
-  END IF
-enabled: true
-```
-
-### 実行頻度の制限
-
-```yaml
-name: "Rate Limited Hook"
-trigger: "onSave"
-filePattern: "src/**/*.ts"
-throttle: 5000  # 5秒間に1回まで
-prompt: |
-  テストを実行してください。
-enabled: true
-```
-
-## Hook変数の活用
-
-### 利用可能な変数
-
-```yaml
-prompt: |
-  # ファイル関連
-  {savedFile}      # 保存されたファイルのパス
-  {fileName}       # ファイル名のみ
-  {fileDir}        # ファイルのディレクトリ
-  {fileExt}        # ファイルの拡張子
-  
-  # プロジェクト関連
-  {workspaceRoot}  # ワークスペースのルートパス
-  {projectName}    # プロジェクト名
-  
-  # Git関連
-  {gitBranch}      # 現在のブランチ名
-  {gitCommit}      # 最新のコミットハッシュ
-  
-  # 時刻関連
-  {timestamp}      # 現在のタイムスタンプ
-  {date}           # 現在の日付
-```
-
-### 変数の使用例
-
-```yaml
-name: "Smart Test Runner"
-trigger: "onSave"
-filePattern: "src/**/*.ts"
-prompt: |
-  保存されたファイル: {savedFile}
-  ファイル名: {fileName}
-  ディレクトリ: {fileDir}
-  
-  #File {savedFile}
-  
-  このファイルのテストを実行してください。
-  テストファイル: {fileDir}/{fileName}.test.ts
-enabled: true
-```
+| 0.xでの名前 | 1.0以降のtrigger |
+|---|---|
+| `fileEdited` | `PostFileSave` |
+| `fileCreated` | `PostFileCreate` |
+| `fileDeleted` | `PostFileDelete` |
+| `agentStop` | `Stop` |
+| `promptSubmit` | `UserPromptSubmit` |
+| `userTriggered` | なし（手動Steeringを使う） |
 
 ## トラブルシューティング
 
 ### 問題1: Hookが実行されない
 
-**確認項目:**
+次の順に確認します。
 
-```yaml
-# 1. enabledがtrueか確認
-enabled: true
+1. 自分の手で保存していないか（ファイル系はエージェントの変更だけが対象）
+2. ファイルが`.kiro/hooks/`の直下にあり、拡張子が`.json`か
+3. JSONの構文が正しいか
 
-# 2. filePatternが正しいか確認
-filePattern: "src/**/*.ts"  # 正しい
-filePattern: src/**/*.ts    # 間違い（クォートが必要）
-
-# 3. トリガー条件が適切か確認
-trigger: "onSave"  # ファイル保存時
-trigger: "manual"  # 手動実行のみ
+```bash
+python3 -m json.tool .kiro/hooks/type-check.json
 ```
 
-**デバッグ方法:**
+4. `trigger`の綴りが表と一致しているか（`onSave`や`fileEdited`は使えない）
+5. `matcher`をglobで書いていないか
+6. `enabled`が`false`になっていないか
 
-```yaml
-name: "Debug Hook"
-trigger: "onSave"
-filePattern: "**/*"  # 全てのファイルで試す
-prompt: |
-  Hook が実行されました！
-  
-  ファイル: {savedFile}
-  時刻: {timestamp}
-enabled: true
-```
+原因を切り分けるときは、`matcher`を外して`"command": "echo hook-fired"`にすると、起動しているかどうかだけを確かめられます。
 
-### 問題2: Hook実行が遅い
+### 問題2: 実行が遅い
 
-**原因と対策:**
+- `matcher`で対象を絞る
+- ファイルの変更ごとではなく、`PostTaskExec`や`Stop`で実行する
+- `agent`で頼んでいる処理のうち、コマンドで済むものを`command`に変える
 
-```yaml
-# 原因1: プロンプトが複雑すぎる
-# 対策: プロンプトを簡潔にする
+### 問題3: コマンドが失敗する
 
-# 原因2: 対象ファイルが多すぎる
-# 対策: filePatternを限定する
-filePattern: "src/components/**/*.tsx"  # 限定的
-# filePattern: "**/*"  # 広すぎる
-
-# 原因3: 頻繁に実行されすぎる
-# 対策: throttleを設定
-throttle: 3000  # 3秒間に1回まで
-```
-
-### 問題3: Hook実行結果が期待と異なる
-
-**デバッグプロンプト:**
-
-```yaml
-name: "Debug Execution"
-trigger: "onSave"
-filePattern: "src/**/*.ts"
-prompt: |
-  デバッグ情報を表示してください:
-  
-  1. 保存されたファイル: {savedFile}
-  2. ファイル内容の最初の10行
-  3. 関連するテストファイルの有無
-  4. 現在のGitブランチ: {gitBranch}
-  5. ワークスペースルート: {workspaceRoot}
-enabled: true
-```
-
-## ベストプラクティス
-
-### 1. 明確な命名
-
-```yaml
-# 良い例
-name: "Run Unit Tests on Save"
-name: "Update Translation Files"
-name: "Pre-commit Quality Check"
-
-# 悪い例
-name: "Hook1"
-name: "Test"
-name: "Do Something"
-```
-
-### 2. 具体的なプロンプト
-
-```yaml
-# 良い例
-prompt: |
-  #File {savedFile}
-  
-  このファイルのユニットテストを実行してください。
-  
-  手順:
-  1. 対応するテストファイルを探す
-  2. npm test -- {testFile} を実行
-  3. 結果をサマリー表示
-  4. 失敗があれば詳細を表示
-
-# 悪い例
-prompt: "テストして"
-```
-
-### 3. 適切なスコープ
-
-```yaml
-# 良い例: 特定のディレクトリに限定
-filePattern: "src/components/**/*.tsx"
-
-# 悪い例: 範囲が広すぎる
-filePattern: "**/*"
-```
-
-### 4. エラーハンドリング
-
-```yaml
-prompt: |
-  #File {savedFile}
-  
-  テストを実行してください。
-  
-  エラーハンドリング:
-  - テストファイルが見つからない場合: 警告を表示
-  - テストが失敗した場合: 詳細なエラー情報を表示
-  - タイムアウトした場合: 実行を中断して通知
-```
-
-## 高度な活用例
-
-### チーム開発での活用
-
-```yaml
-# .kiro/hooks/team-hooks.yml
-hooks:
-  - name: "Code Review Helper"
-    trigger: "manual"
-    filePattern: "**/*"
-    prompt: |
-      #Git Diff
-      
-      コードレビューの準備をしてください:
-      
-      1. 変更サマリーの作成
-      2. 潜在的な問題の指摘
-      3. テストカバレッジの確認
-      4. ドキュメント更新の必要性チェック
-      5. PRテンプレートの生成
-    enabled: true
-  
-  - name: "Onboarding Helper"
-    trigger: "manual"
-    filePattern: "**/*"
-    prompt: |
-      #Codebase
-      
-      新メンバー向けのプロジェクト説明を生成してください:
-      
-      1. プロジェクト構造の説明
-      2. 主要なコンポーネントの解説
-      3. 開発環境のセットアップ手順
-      4. よく使うコマンドの一覧
-      5. コーディング規約のサマリー
-    enabled: true
-```
+- 同じコマンドをプロジェクトのルートで実行し、手動で成功するか確認する
+- 必要なツールと環境変数があるか確認する
+- 出力パネルでKiroのログを確認する
 
 ## まとめ
 
-Kiro Hooksの効果的な活用により：
+- ファイル系のHookは、エージェントがファイルを変更したときに動く
+- 結果が決まる処理は`command`、判断が必要な処理は`agent`に分ける
+- 必要なときだけ実行する処理は、手動のSteeringにする
+- 最初は1つのHookから始め、動作を確かめてから増やす
 
-1. **開発効率の向上**: 反復作業の自動化
-2. **品質の保証**: 自動テストとチェック
-3. **一貫性の維持**: 標準化されたワークフロー
-4. **チーム協働の促進**: 共通のHooks設定
-
-> 💡 **推奨アプローチ**: シンプルなHookから始めて、徐々に高度な自動化を追加していくことをお勧めします。
-
-> 📖 **公式ドキュメント**: 最新の機能と詳細については [kiro.dev/docs](https://kiro.dev/docs/) を参照してください
+> 📖 **公式ドキュメント**: [Hooks](https://kiro.dev/docs/hooks/)、[Hookの例](https://kiro.dev/docs/hooks/examples/)
 
 ---
 
-## 📚 関連リソース
-
-- [🏠 目次](../../README.md)
+### 🔗 関連リソース
 - [📖 Kiro基礎解説](../chapter1/kiro-introduction.md)
 - [💻 実装・テスト・自動化](../chapter2/implementation-testing.md)
 - [🛠️ トラブルシューティング](../troubleshooting/common-issues.md)
+
+<!-- footer:start 自動生成。変更は scripts/update-footers.js -->
+
+---
+
+- **機能リファレンス** 5 / 6 ■■■■■□
+- **読む時間の目安** 約9分（演習を除く）
+
+| 前のページ | 目次 | 次のページ |
+|:---|:---:|---:|
+| [← Steering](steering-advanced.md) | [🏠 目次](../../README.md) | [MCP設定 →](mcp-configuration.md) |
+
+[↑ このページの先頭へ戻る](#hooks完全ガイド)
+
+<!-- footer:end -->

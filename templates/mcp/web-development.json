@@ -1,21 +1,17 @@
 {
   "_comment": "Webアプリケーション開発用MCP設定",
-  "_description": "フルスタックWeb開発に必要なMCPサーバーを含む設定",
-  "_usage": "cp templates/mcp/web-development.json .kiro/settings/mcp.json",
-  "_customization": [
-    "[PROJECT_NAME] を実際のプロジェクト名に置換",
-    "[AWS_REGION] を使用するAWSリージョンに置換",
-    "[GITHUB_TOKEN] をGitHubトークンに置換（必要に応じて）"
-  ],
-  
+  "_description": "AWSドキュメント、GitHub（読み取り専用）、Playwrightを使う設定",
+  "_usage": "既存の.kiro/settings/mcp.jsonを確認し、必要なサーバーだけをmcpServersに追加",
+  "_secrets": "GITHUB_PERSONAL_ACCESS_TOKENは環境変数で渡す。トークンをこのファイルに書かない",
   "mcpServers": {
     "awslabs.aws-documentation-mcp-server": {
       "command": "uvx",
-      "args": ["awslabs.aws-documentation-mcp-server@latest"],
+      "args": [
+        "awslabs.aws-documentation-mcp-server@latest"
+      ],
       "env": {
         "FASTMCP_LOG_LEVEL": "ERROR",
-        "AWS_DOCUMENTATION_PARTITION": "aws",
-        "AWS_REGION": "[AWS_REGION]"
+        "AWS_DOCUMENTATION_PARTITION": "aws"
       },
       "disabled": false,
       "autoApprove": [
@@ -23,62 +19,22 @@
         "search_documentation"
       ]
     },
-    
-    "github-mcp": {
-      "command": "uvx",
-      "args": ["mcp-server-github@latest"],
-      "env": {
-        "GITHUB_PERSONAL_ACCESS_TOKEN": "[GITHUB_TOKEN]",
-        "FASTMCP_LOG_LEVEL": "ERROR"
+    "github": {
+      "url": "https://api.githubcopilot.com/mcp/readonly",
+      "headers": {
+        "Authorization": "Bearer ${GITHUB_PERSONAL_ACCESS_TOKEN}"
       },
       "disabled": false,
-      "autoApprove": [
-        "search_repositories",
-        "get_repository",
-        "list_issues"
-      ]
+      "autoApprove": []
     },
-    
-    "playwright-mcp": {
-      "command": "uvx",
-      "args": ["mcp-server-playwright@latest"],
-      "env": {
-        "FASTMCP_LOG_LEVEL": "ERROR",
-        "PLAYWRIGHT_HEADLESS": "true"
-      },
+    "playwright": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@playwright/mcp@latest"
+      ],
       "disabled": false,
-      "autoApprove": [
-        "navigate",
-        "screenshot",
-        "get_page_content"
-      ]
-    },
-    
-    "docker-mcp": {
-      "command": "uvx",
-      "args": ["mcp-server-docker@latest"],
-      "env": {
-        "FASTMCP_LOG_LEVEL": "ERROR"
-      },
-      "disabled": false,
-      "autoApprove": [
-        "list_containers",
-        "get_container_logs"
-      ]
-    },
-    
-    "database-mcp": {
-      "command": "uvx",
-      "args": ["mcp-server-postgres@latest"],
-      "env": {
-        "DATABASE_URL": "postgresql://localhost:5432/[PROJECT_NAME]",
-        "FASTMCP_LOG_LEVEL": "ERROR"
-      },
-      "disabled": false,
-      "autoApprove": [
-        "describe_tables",
-        "execute_query"
-      ]
+      "autoApprove": []
     }
   }
 }

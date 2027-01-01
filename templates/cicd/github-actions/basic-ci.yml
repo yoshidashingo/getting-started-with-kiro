@@ -1,5 +1,5 @@
 # 基本的なCI設定 - 個人プロジェクト・学習用
-# 使用方法: cp templates/cicd/github-actions/basic-ci.yml .github/workflows/ci.yml
+# 使用方法: cp -i templates/cicd/github-actions/basic-ci.yml .github/workflows/ci.yml
 
 name: Basic CI Pipeline
 
@@ -10,7 +10,7 @@ on:
     branches: [ main ]
 
 env:
-  NODE_VERSION: '[NODE_VERSION]'  # 例: '18'
+  NODE_VERSION: '[NODE_VERSION]'  # 例: '24'
   PROJECT_NAME: '[PROJECT_NAME]'  # 例: 'my-awesome-project'
 
 jobs:
@@ -21,10 +21,10 @@ jobs:
     
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
     
     - name: Setup Node.js
-      uses: actions/setup-node@v4
+      uses: actions/setup-node@v7
       with:
         node-version: ${{ env.NODE_VERSION }}
         cache: 'npm'
@@ -49,10 +49,10 @@ jobs:
     
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
     
     - name: Setup Node.js
-      uses: actions/setup-node@v4
+      uses: actions/setup-node@v7
       with:
         node-version: ${{ env.NODE_VERSION }}
         cache: 'npm'
@@ -67,9 +67,10 @@ jobs:
       run: npm run test:coverage
     
     - name: Upload coverage to Codecov
-      uses: codecov/codecov-action@v3
+      uses: codecov/codecov-action@v7
       with:
-        file: ./coverage/lcov.info
+        token: ${{ secrets.CODECOV_TOKEN }}
+        files: ./coverage/lcov.info
         flags: unittests
         name: ${{ env.PROJECT_NAME }}-coverage
 
@@ -81,10 +82,10 @@ jobs:
     
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
     
     - name: Setup Node.js
-      uses: actions/setup-node@v4
+      uses: actions/setup-node@v7
       with:
         node-version: ${{ env.NODE_VERSION }}
         cache: 'npm'
@@ -113,19 +114,15 @@ jobs:
     if: always()
     
     steps:
-    - name: Notify success
-      if: success()
+    - name: Show results
+      env:
+        RESULTS: ${{ join(needs.*.result, ', ') }}
+        FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
       run: |
-        echo "✅ All checks passed successfully!"
-        echo "Project: ${{ env.PROJECT_NAME }}"
-        echo "Commit: ${{ github.sha }}"
-        echo "Author: ${{ github.actor }}"
-    
-    - name: Notify failure
-      if: failure()
-      run: |
-        echo "❌ Some checks failed!"
-        echo "Project: ${{ env.PROJECT_NAME }}"
-        echo "Commit: ${{ github.sha }}"
-        echo "Author: ${{ github.actor }}"
-        echo "Please check the logs and fix the issues."
+        echo "Project: $PROJECT_NAME"
+        echo "Commit: $GITHUB_SHA"
+        echo "Results (code-quality, test, build): $RESULTS"
+        if [ "$FAILED" = "true" ]; then
+          echo "::error::失敗または中断したジョブがあります"
+          exit 1
+        fi

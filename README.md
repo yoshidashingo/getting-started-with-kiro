@@ -38,7 +38,7 @@
 ### 学習サポート
 - **トラブルシューティング**: 問題が発生した場合は [よくある問題](docs/troubleshooting/common-issues.md) を確認
 - **FAQ**: 疑問点は [FAQ](docs/troubleshooting/faq.md) で解決
-- **サンプルコード**: [examples/](examples/) ディレクトリに完成版のコードを用意してあります
+- **サンプルコード**: [examples/](examples/) ディレクトリに、テトリスの完成版とWebアプリの設定例を用意してあります
 
 ### 学習進捗の確認
 各章の最後に「学習成果」が記載されています。これらの項目ができるようになったら次の章に進んでください。
@@ -78,8 +78,8 @@
 - [3.4 コンテキスト・メモリ管理](docs/chapter3/context-memory-management.md) - 大規模開発のテクニック
 
 ### 🔧 機能詳細リファレンス
-- [Autonomy Modes完全ガイド](docs/features/autonomy-modes.md) - AutopilotとSupervisedモードの詳細
-- [Chat Context完全ガイド](docs/features/chat-context.md) - 6つのコンテキスト機能の活用
+- [権限モード完全ガイド](docs/features/autonomy-modes.md) - Supervised、Accept file changes（旧Autopilot）、Approve for meの使い分け
+- [Chat Context完全ガイド](docs/features/chat-context.md) - `#file`や`#codebase`などの活用
 - [Specsワークフロー完全ガイド](docs/features/specs-workflow.md) - 要件→設計→タスクの詳細プロセス
 - [Steering高度な使用方法ガイド](docs/features/steering-advanced.md) - Steeringの高度な機能
 - [Hooks完全ガイド](docs/features/hooks-guide.md) - イベントトリガー自動化
@@ -88,7 +88,7 @@
 ### 🛠️ サポートリソース
 - [よくある問題](docs/troubleshooting/common-issues.md) - トラブルシューティングガイド
 - [FAQ](docs/troubleshooting/faq.md) - よくある質問と回答
-- [サンプルプロジェクト](examples/) - 完成版のコード例
+- [サンプルプロジェクト](examples/) - テトリスの完成版とWebアプリの設定例
 - [MCP設定例](examples/mcp-examples/) - MCP設定例集
 - [テンプレート](templates/) - 設定ファイルのテンプレート
 
@@ -197,11 +197,11 @@
 - チーム開発のワークフロー構築
 - **学習成果**: チーム開発環境を構築し、協働開発を開始できる
 
-### 3.2 Amazon Q Developer と GitHub Actions ワークフローと統合する
+### 3.2 GitHub Actionsで自動検査する
 🔗 **[上記ガイドに含まれます](docs/chapter3/team-development-setup.md)**
 
-- CI/CDパイプラインとの統合方法
-- 自動化ワークフローの設定
+- プルリクエストでのテストとビルドの自動実行
+- デプロイを自動化する前に決めること
 - **学習成果**: 継続的インテグレーションを活用した開発プロセスを構築できる
 
 ### 3.3 Steeringファイルの管理戦略
@@ -229,6 +229,8 @@
 
 ### 教材を変更したときの検査
 
+`docs/`のページを変更したら、`npm run docs:footer`で末尾のフッター（進み具合、読む時間の目安、前後のページ）を更新します。ページの追加や並べ替えは`scripts/update-footers.js`の一覧を編集します。
+
 Node.js 22 以降でリポジトリのルートから `npm ci`、`npm test` の順に実行します。検証器の回帰テスト、通知先の演習、文書、コード例、手順を順に検査します。個別に確認するときは `npm run test:validators`、`npm run validate:docs`、`npm run validate:code`、`npm run validate:procedures` を使えます。
 
 説明用の抜粋にはコードフェンスの言語の後ろに `excerpt` を付けます。TypeScriptの抜粋は構文を検査し、独立した実行例は型も確認します。JSONの抜粋はそのまま設定ファイルへ貼り付けられません。スキップ件数や、外部サイトへの接続を確認できなかった警告も確認してください。
@@ -244,10 +246,13 @@ Node.js 22 以降でリポジトリのルートから `npm ci`、`npm test` の�
 │   ├── chapter1/           # 第1章: 基礎編
 │   ├── chapter2/           # 第2章: 実践編  
 │   ├── chapter3/           # 第3章: チーム開発編
+│   ├── features/           # 機能ごとの詳細ガイド
 │   └── troubleshooting/    # トラブルシューティング
 ├── examples/               # サンプルプロジェクト
 │   ├── tetris-backup/     # テトリスゲーム完成版
-│   └── webapp-backup/     # Webアプリ完成版
+│   ├── webapp-backup/     # Webアプリの設計・設定の参考資料
+│   ├── mcp-examples/      # MCP設定例
+│   └── notification/      # 通知演習のコードとテスト
 ├── templates/              # 設定ファイルテンプレート
 │   ├── mcp/               # MCP設定例
 │   ├── steering/          # Steering設定例
@@ -261,12 +266,12 @@ Node.js 22 以降でリポジトリのルートから `npm ci`、`npm test` の�
 
 ### 公式リソース
 - 📖 [Kiro公式ドキュメント](https://kiro.dev) - 最新の機能と詳細な仕様
-- 💬 [コミュニティフォーラム](https://community.kiro.dev) - 質問と情報交換
-- 🔧 [GitHub Issues](https://github.com/kiro-dev/kiro/issues) - バグレポートと機能要望
+- 💬 [Kiro公式Discord](https://kiro.dev/discord) - 質問と情報交換
+- 🔧 [Kiro公式のGitHub Issues](https://github.com/kirodotdev/Kiro/issues) - Kiro本体のバグレポートと機能要望
 
 ### 実践プロジェクト
 - 🎮 [テトリスゲーム](examples/tetris-backup/) - 完成版のコード参考
-- 🌐 [Webアプリケーション](examples/webapp-backup/) - 実践的なアプリ開発例
+- 🌐 [Webアプリの設計・設定例](examples/webapp-backup/) - 構成の参考資料（単体では起動しません）
 - 📋 [設定テンプレート](templates/) - プロジェクト開始時の参考資料
 
 ## 🤝 貢献について
@@ -280,19 +285,17 @@ Node.js 22 以降でリポジトリのルートから `npm ci`、`npm test` の�
 
 Pull Requestやフィードバックをお気軽にお送りください！
 
-教材を更新したら、リポジトリのルートで検証を実行します。
-
-```bash
-npm ci
-npm run validate
-npm run test:validators
-```
+教材を更新したら、[教材を変更したときの検査](#教材を変更したときの検査)を実行します。
 
 コピーして使うJSONは`json`、注釈や省略を含む説明用の抜粋は`json excerpt`と指定します。TypeScriptは通常、構文と型の両方を検査します。既存アプリの型や設定を前提とする抜粋には`typescript excerpt`を指定し、構文を検査します。
 
 ---
 
-**📝 最終更新**: 2025年11月  
+**📝 最終更新**: 2027年1月  
 **🏷️ バージョン**: v2.0  
 **📖 公式ドキュメント**: [kiro.dev/docs](https://kiro.dev/docs/)  
 **📧 お問い合わせ**: [GitHub Issues](https://github.com/yoshidashingo/getting-started-with-kiro/issues) でお気軽にどうぞ
+
+## ライセンス
+
+[MITライセンス](LICENSE)です。

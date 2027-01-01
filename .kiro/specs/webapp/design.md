@@ -2,7 +2,7 @@
 
 ## 概要
 
-React、Node.js/Express、PostgreSQLを使用したフルスタックWebアプリケーションを実装します。マイクロサービスアーキテクチャを採用し、Docker化により開発・運用の効率化を図ります。JWT認証、RESTful API、レスポンシブデザインを特徴とする現代的なWebアプリケーションです。
+React、Node.js/Express、PostgreSQLを使用したフルスタックWebアプリケーションを実装します。フロントエンド、バックエンド、データベースをコンテナに分け、Docker化により開発・運用の効率化を図ります。JWT認証、RESTful API、レスポンシブデザインを特徴とする現代的なWebアプリケーションです。
 
 ## アーキテクチャ
 
@@ -31,8 +31,7 @@ webapp/
 │   └── package.json
 ├── database/                 # データベース設定
 │   ├── migrations/          # マイグレーション
-│   ├── seeds/               # シードデータ
-│   └── init.sql
+│   └── seeds/               # シードデータ
 ├── docker-compose.yml        # Docker設定
 ├── .github/workflows/        # CI/CD設定
 └── README.md
@@ -46,7 +45,7 @@ webapp/
 - Axios (HTTP通信)
 - Tailwind CSS (スタイリング)
 - React Hook Form (フォーム管理)
-- React Query (状態管理・キャッシュ)
+- TanStack Query v5 (サーバー状態の管理・キャッシュ)
 
 **バックエンド:**
 - Node.js + Express
@@ -57,7 +56,7 @@ webapp/
 - Joi (バリデーション)
 
 **データベース:**
-- PostgreSQL 15
+- PostgreSQL 17
 - Redis (セッション・キャッシュ)
 
 **インフラ・ツール:**
@@ -118,11 +117,18 @@ export const Button: React.FC<ButtonProps> = ({
 ```typescript
 // src/pages/Dashboard.tsx
 export const Dashboard: React.FC = () => {
-  const { data: tasks, isLoading, error } = useQuery('tasks', fetchTasks);
   const { user } = useAuth();
+  // 利用者ごとにキャッシュを分け、ログイン後だけ取得する
+  const { data: tasks, isLoading, error } = useQuery({
+    queryKey: ['tasks', user?.id],
+    queryFn: fetchTasks,
+    enabled: user !== null
+  });
 
+  if (!user) return <p>ログインしてください。</p>;
   if (isLoading) return <LoadingSpinner />;
   if (error) return <ErrorMessage error={error} />;
+  if (!tasks) return <LoadingSpinner />;
 
   return (
     <div className="container mx-auto px-4 py-8">
@@ -137,7 +143,7 @@ export const Dashboard: React.FC = () => {
 #### 1.3 カスタムフック
 
 ```typescript
-// src/hooks/useAuth.ts
+// src/hooks/useAuth.tsx
 interface AuthState {
   user: User | null;
   isAuthenticated: boolean;
@@ -146,33 +152,74 @@ interface AuthState {
   register: (userData: RegisterData) => Promise<void>;
 }
 
-export const useAuth = (): AuthState => {
+const AuthContext = createContext<AuthState | null>(null);
+
+// アプリ全体を囲み、ログイン状態を1か所で管理する
+export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
+  const queryClient = useQueryClient();
   const [user, setUser] = useState<User | null>(null);
-  
+  const [isRestoring, setIsRestoring] = useState(() => localStorage.getItem('token') !== null);
+
+  // 再読み込みしたときに、保存したトークンから利用者を復元する
+  useEffect(() => {
+    if (!localStorage.getItem('token')) return;
+    let ignore = false;
+    authService
+      .getCurrentUser()
+      .then(restored => {
+        if (!ignore) setUser(restored);
+      })
+      .catch(() => {
+        if (!ignore) localStorage.removeItem('token');
+      })
+      .finally(() => {
+        if (!ignore) setIsRestoring(false);
+      });
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
   const login = async (credentials: LoginCredentials) => {
-    try {
-      const response = await authService.login(credentials);
-      setUser(response.user);
-      localStorage.setItem('token', response.token);
-    } catch (error) {
-      throw new Error('Login failed');
-    }
+    const response = await authService.login(credentials);
+    localStorage.setItem('token', response.token);
+    setUser(response.user);
+  };
+
+  const register = async (userData: RegisterData) => {
+    const response = await authService.register(userData);
+    localStorage.setItem('token', response.token);
+    setUser(response.user);
   };
 
   const logout = () => {
-    setUser(null);
     localStorage.removeItem('token');
+    setUser(null);
+    queryClient.clear(); // 前の利用者のデータを残さない
   };
 
-  return {
-    user,
-    isAuthenticated: !!user,
-    login,
-    logout,
-    register
-  };
+  // 復元が終わるまで画面を出さず、復元とログインが同時に進まないようにする
+  if (isRestoring) return <LoadingSpinner />;
+
+  return (
+    <AuthContext.Provider
+      value={{ user, isAuthenticated: user !== null, login, logout, register }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
+};
+
+export const useAuth = (): AuthState => {
+  const auth = useContext(AuthContext);
+  if (!auth) throw new Error('useAuthはAuthProviderの中で使ってください');
+  return auth;
 };
 ```
+
+`AuthProvider`は、TanStack Queryの`QueryClientProvider`の内側に置きます。
+
+`localStorage`に保存したトークンは、XSSの脆弱性があると盗まれます。本番で使う場合は、`HttpOnly`のCookieとCSRF対策の組み合わせを検討します。
 
 ### 2. バックエンド アーキテクチャ
 
@@ -295,19 +342,54 @@ export enum TaskPriority {
   HIGH = 'high'
 }
 
-// Prisma Schema
-model Task {
-  id          String      @id @default(uuid())
-  title       String
-  description String?
-  status      TaskStatus  @default(PENDING)
-  priority    TaskPriority
-  userId      String
-  user        User        @relation(fields: [userId], references: [id])
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
-  completedAt DateTime?
+```
 
+Prismaのスキーマです。DBの列名は、後述のSQLに合わせて`@map`で指定します。
+
+```prisma
+enum TaskStatus {
+  pending
+  in_progress
+  completed
+
+  @@map("task_status")
+}
+
+enum TaskPriority {
+  low
+  medium
+  high
+
+  @@map("task_priority")
+}
+
+model User {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email        String   @unique @db.VarChar(255)
+  passwordHash String   @map("password_hash") @db.VarChar(255)
+  firstName    String   @map("first_name") @db.VarChar(100)
+  lastName     String   @map("last_name") @db.VarChar(100)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  tasks        Task[]
+
+  @@map("users")
+}
+
+model Task {
+  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title       String       @db.VarChar(255)
+  description String?
+  status      TaskStatus   @default(pending)
+  priority    TaskPriority
+  userId      String       @map("user_id") @db.Uuid
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  completedAt DateTime?    @map("completed_at") @db.Timestamptz
+
+  @@index([userId])
+  @@index([status])
   @@map("tasks")
 }
 ```
@@ -331,9 +413,9 @@ export const authenticateToken = (
     return;
   }
 
-  jwt.verify(token, process.env.JWT_SECRET!, (err, user) => {
+  jwt.verify(token, process.env.JWT_SECRET!, { algorithms: ['HS256'] }, (err, user) => {
     if (err) {
-      res.status(403).json({ message: 'Invalid token' });
+      res.status(401).json({ message: 'Invalid token' });
       return;
     }
     
@@ -372,6 +454,9 @@ export class AuthService {
 ### データベーススキーマ
 
 ```sql
+CREATE TYPE task_status AS ENUM ('pending', 'in_progress', 'completed');
+CREATE TYPE task_priority AS ENUM ('low', 'medium', 'high');
+
 -- Users table
 CREATE TABLE users (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -379,8 +464,8 @@ CREATE TABLE users (
   password_hash VARCHAR(255) NOT NULL,
   first_name VARCHAR(100) NOT NULL,
   last_name VARCHAR(100) NOT NULL,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 -- Tasks table
@@ -388,18 +473,18 @@ CREATE TABLE tasks (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   title VARCHAR(255) NOT NULL,
   description TEXT,
-  status VARCHAR(20) DEFAULT 'pending',
-  priority VARCHAR(10) NOT NULL,
+  status task_status NOT NULL DEFAULT 'pending',
+  priority task_priority NOT NULL,
   user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  completed_at TIMESTAMP
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  completed_at TIMESTAMPTZ
 );
 
 -- Indexes
-CREATE INDEX idx_tasks_user_id ON tasks(user_id);
-CREATE INDEX idx_tasks_status ON tasks(status);
-CREATE INDEX idx_users_email ON users(email);
+CREATE INDEX tasks_user_id_idx ON tasks(user_id);
+CREATE INDEX tasks_status_idx ON tasks(status);
+-- emailはUNIQUE制約でインデックスが作られる
 ```
 
 ### API レスポンス形式
@@ -517,7 +602,7 @@ export const errorHandler = (
 ```typescript
 // src/components/__tests__/Button.test.tsx
 import { render, screen, fireEvent } from '@testing-library/react';
-import { Button } from '../Button';
+import { Button } from '../common/Button';
 
 describe('Button Component', () => {
   test('renders button with correct text', () => {
@@ -623,7 +708,8 @@ const createTaskSchema = Joi.object({
 
 const registerSchema = Joi.object({
   email: Joi.string().email().required(),
-  password: Joi.string().min(8).pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/).required(),
+  // bcrypt は先頭 72 バイトしか使わないので、超える入力は拒否する
+  password: Joi.string().min(8).max(72, 'utf8').pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/).required(),
   firstName: Joi.string().min(1).max(100).required(),
   lastName: Joi.string().min(1).max(100).required()
 });
@@ -652,7 +738,9 @@ const filteredTasks = useMemo(() => {
 }, [tasks, searchTerm]);
 
 // React.lazy で動的インポート
-const Dashboard = React.lazy(() => import('./pages/Dashboard'));
+const Dashboard = React.lazy(() =>
+  import('./pages/Dashboard').then(module => ({ default: module.Dashboard }))
+);
 ```
 
 ### 2. バックエンド最適化
@@ -684,111 +772,20 @@ const getCachedTasks = async (userId: string): Promise<Task[] | null> => {
 
 ### Docker設定
 
-```yaml
-# docker-compose.yml
-version: '3.8'
+設定の全文は[docker-compose.yml](../../../examples/webapp-backup/docker-compose.yml)にあります。次の方針で構成します。
 
-services:
-  frontend:
-    build: ./frontend
-    ports:
-      - "3000:3000"
-    environment:
-      - REACT_APP_API_URL=http://localhost:5000
-    depends_on:
-      - backend
-
-  backend:
-    build: ./backend
-    ports:
-      - "5000:5000"
-    environment:
-      - DATABASE_URL=postgresql://user:password@db:5432/webapp
-      - JWT_SECRET=your-secret-key
-      - REDIS_URL=redis://redis:6379
-    depends_on:
-      - db
-      - redis
-
-  db:
-    image: postgres:15
-    environment:
-      - POSTGRES_DB=webapp
-      - POSTGRES_USER=user
-      - POSTGRES_PASSWORD=password
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-
-  redis:
-    image: redis:7-alpine
-    ports:
-      - "6379:6379"
-
-volumes:
-  postgres_data:
-```
+- `JWT_SECRET`とデータベースのパスワードは環境変数で渡す。未設定なら起動を止める
+- 外部に公開するポートは`127.0.0.1`に限定する
+- データベースとRedisは、コンテナ同士の通信だけで使う
 
 ### CI/CD パイプライン
 
-```yaml
-# .github/workflows/ci.yml
-name: CI/CD Pipeline
+設定の全文は[CI](../../../examples/webapp-backup/.github/workflows/ci.yml)と[デプロイ](../../../examples/webapp-backup/.github/workflows/deploy.yml)にあります。
 
-on:
-  push:
-    branches: [ main, develop ]
-  pull_request:
-    branches: [ main ]
-
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    
-    services:
-      postgres:
-        image: postgres:15
-        env:
-          POSTGRES_PASSWORD: postgres
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-
-    steps:
-    - uses: actions/checkout@v4
-    
-    - name: Setup Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: '18'
-        cache: 'npm'
-    
-    - name: Install dependencies
-      run: |
-        cd frontend && npm ci
-        cd ../backend && npm ci
-    
-    - name: Run tests
-      run: |
-        cd frontend && npm test
-        cd ../backend && npm test
-    
-    - name: Build applications
-      run: |
-        cd frontend && npm run build
-        cd ../backend && npm run build
-
-  deploy:
-    needs: test
-    runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main'
-    
-    steps:
-    - name: Deploy to production
-      run: echo "Deploy to production server"
-```
+- プルリクエストと`main`への変更で、テストとビルドを実行する
+- デプロイはCIの成功を確認した後、手動で開始する
+- デプロイ後にヘルスチェックを行い、失敗したら以前のバージョンに戻す
 
 ## まとめ
 
-この設計により、スケーラブルで保守性の高いフルスタックWebアプリケーションを構築できます。モジュラー設計、適切な分離、包括的なテスト戦略により、品質の高いソフトウェアを効率的に開発・運用できます。
+この設計により、フルスタックWebアプリケーションを段階的に実装します。モジュラー設計、適切な分離、包括的なテスト戦略により、品質の高いソフトウェアを効率的に開発・運用できます。

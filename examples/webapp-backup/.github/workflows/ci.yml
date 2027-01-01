@@ -1,4 +1,5 @@
-# CI/CDパイプライン - 継続的インテグレーション
+# 継続的インテグレーションの構成例
+# このディレクトリには対象のソースコードとpackage-lock.jsonがないため、そのままでは動きません。
 name: CI Pipeline
 
 on:
@@ -8,8 +9,7 @@ on:
     branches: [ main, develop ]
 
 env:
-  NODE_VERSION: '18'
-  POSTGRES_VERSION: '15'
+  NODE_VERSION: '24'
 
 jobs:
   # コード品質チェック
@@ -19,10 +19,10 @@ jobs:
     
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
     
     - name: Setup Node.js
-      uses: actions/setup-node@v4
+      uses: actions/setup-node@v7
       with:
         node-version: ${{ env.NODE_VERSION }}
         cache: 'npm'
@@ -57,7 +57,7 @@ jobs:
     
     services:
       postgres:
-        image: postgres:15
+        image: postgres:17
         env:
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: task_management_test
@@ -81,10 +81,10 @@ jobs:
     
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
     
     - name: Setup Node.js
-      uses: actions/setup-node@v4
+      uses: actions/setup-node@v7
       with:
         node-version: ${{ env.NODE_VERSION }}
         cache: 'npm'
@@ -117,9 +117,10 @@ jobs:
         JWT_SECRET: test-jwt-secret
     
     - name: Upload coverage reports
-      uses: codecov/codecov-action@v3
+      uses: codecov/codecov-action@v7
       with:
-        file: ./backend/coverage/lcov.info
+        token: ${{ secrets.CODECOV_TOKEN }}
+        files: ./backend/coverage/lcov.info
         flags: backend
 
   # フロントエンドテスト
@@ -129,10 +130,10 @@ jobs:
     
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
     
     - name: Setup Node.js
-      uses: actions/setup-node@v4
+      uses: actions/setup-node@v7
       with:
         node-version: ${{ env.NODE_VERSION }}
         cache: 'npm'
@@ -150,9 +151,10 @@ jobs:
       run: cd frontend && npm run build
     
     - name: Upload coverage reports
-      uses: codecov/codecov-action@v3
+      uses: codecov/codecov-action@v7
       with:
-        file: ./frontend/coverage/lcov.info
+        token: ${{ secrets.CODECOV_TOKEN }}
+        files: ./frontend/coverage/lcov.info
         flags: frontend
 
   # E2Eテスト
@@ -163,7 +165,7 @@ jobs:
     
     services:
       postgres:
-        image: postgres:15
+        image: postgres:17
         env:
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: task_management_e2e
@@ -187,10 +189,10 @@ jobs:
     
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
     
     - name: Setup Node.js
-      uses: actions/setup-node@v4
+      uses: actions/setup-node@v7
       with:
         node-version: ${{ env.NODE_VERSION }}
         cache: 'npm'
@@ -217,9 +219,11 @@ jobs:
     
     - name: Start applications
       run: |
-        cd backend && npm start &
-        cd frontend && npm run preview &
-        sleep 10
+        (cd backend && npm start) &
+        (cd frontend && npm run preview) &
+        for url in http://localhost:8000/health http://localhost:4173; do
+          curl --fail --silent --output /dev/null --retry 30 --retry-delay 1 --retry-all-errors "$url"
+        done
       env:
         DATABASE_URL: postgresql://postgres:postgres@localhost:5432/task_management_e2e
         REDIS_URL: redis://localhost:6379
@@ -234,7 +238,7 @@ jobs:
         PLAYWRIGHT_BASE_URL: http://localhost:4173
     
     - name: Upload E2E test results
-      uses: actions/upload-artifact@v3
+      uses: actions/upload-artifact@v7
       if: failure()
       with:
         name: playwright-report
@@ -247,10 +251,10 @@ jobs:
     
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
     
     - name: Setup Node.js
-      uses: actions/setup-node@v4
+      uses: actions/setup-node@v7
       with:
         node-version: ${{ env.NODE_VERSION }}
         cache: 'npm'
@@ -267,7 +271,7 @@ jobs:
       run: cd frontend && npm audit --audit-level high
     
     - name: Run Snyk security scan
-      uses: snyk/actions/node@master
+      uses: snyk/actions/node@v1.0.0
       env:
         SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
       with:
@@ -281,13 +285,13 @@ jobs:
     
     steps:
     - name: Checkout code
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
     
     - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v3
+      uses: docker/setup-buildx-action@v4
     
     - name: Build backend image
-      uses: docker/build-push-action@v5
+      uses: docker/build-push-action@v7
       with:
         context: ./backend
         file: ./docker/backend.Dockerfile
@@ -297,7 +301,7 @@ jobs:
         cache-to: type=gha,mode=max
     
     - name: Build frontend image
-      uses: docker/build-push-action@v5
+      uses: docker/build-push-action@v7
       with:
         context: ./frontend
         file: ./docker/frontend.Dockerfile
@@ -314,20 +318,10 @@ jobs:
     if: always()
     
     steps:
-    - name: Notify Slack on success
-      if: success()
-      uses: 8398a7/action-slack@v3
-      with:
-        status: success
-        text: '✅ CI Pipeline passed successfully!'
+    - name: Notify Slack
       env:
         SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
-    
-    - name: Notify Slack on failure
-      if: failure()
-      uses: 8398a7/action-slack@v3
-      with:
-        status: failure
-        text: '❌ CI Pipeline failed. Please check the logs.'
-      env:
-        SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+        RESULT: ${{ contains(needs.*.result, 'failure') && '失敗' || contains(needs.*.result, 'cancelled') && '中断' || '成功' }}
+      run: |
+        curl --fail --silent --show-error -H 'Content-Type: application/json' \
+          --data "{\"text\": \"CI: $RESULT ($GITHUB_SHA)\"}" "$SLACK_WEBHOOK_URL"

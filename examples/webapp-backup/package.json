@@ -20,13 +20,13 @@
     "setup": "npm run setup:backend && npm run setup:frontend",
     "setup:backend": "cd backend && npm install && npx prisma generate && npx prisma migrate dev",
     "setup:frontend": "cd frontend && npm install",
-    "docker:up": "docker-compose up -d",
-    "docker:down": "docker-compose down",
-    "docker:build": "docker-compose build",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down",
+    "docker:build": "docker compose build",
     "db:migrate": "cd backend && npx prisma migrate dev",
     "db:seed": "cd backend && npx prisma db seed",
     "db:reset": "cd backend && npx prisma migrate reset",
-    "logs": "docker-compose logs -f",
+    "logs": "docker compose logs -f",
     "clean": "rm -rf backend/node_modules frontend/node_modules backend/dist frontend/dist"
   },
   "keywords": [

@@ -109,7 +109,7 @@ class ProcedureValidator {
                 const stat = fs.statSync(fullPath);
 
                 if (stat.isDirectory()) {
-                    searchDir(fullPath);
+                    if (!['node_modules', 'dist', 'build'].includes(item)) searchDir(fullPath);
                 } else if (item.endsWith('.md')) {
                     files.push(fullPath);
                 }
