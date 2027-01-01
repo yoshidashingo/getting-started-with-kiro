@@ -18,6 +18,8 @@ async function checkCodeSamples() {
             ['typescript', 'const count: number = 1;', null],
             ['typescript', 'const count: number = "1";', /型エラー:[\s\S]*TS2322/],
             ['typescript', 'const count: = 1;', /構文エラー:[\s\S]*TS1110/],
+            ['typescript excerpt', 'const item: ExistingAppType = createItem();', null],
+            ['typescript excerpt', 'const item: = createItem();', /構文エラー:[\s\S]*TS1110/],
             ['json', '{"value": 1}', null],
             ['json', '{"value": }', /JSON構文エラー/],
             ['json excerpt', '{"value": 1 // 補足\n}', null]
@@ -32,8 +34,14 @@ async function checkCodeSamples() {
                 assert.equal(tester.results.errors.length, previous);
             }
         }
-        assert.equal(tester.results.passed, 2);
+        assert.equal(tester.results.passed, 3);
         assert.equal(tester.results.skipped, 1);
+
+        const beforeShell = tester.results.errors.length;
+        tester.testShellScript('git log --pretty=format:"%h %s"', 'fixture.md:8');
+        assert.equal(tester.results.errors.length, beforeShell);
+        tester.testShellScript('echo test && format C:', 'fixture.md:9');
+        assert.match(tester.results.errors[beforeShell].message, /危険なコマンド.*format/);
 
         const load = Module._load;
         Module._load = function (name, ...args) {

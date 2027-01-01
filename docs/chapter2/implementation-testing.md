@@ -477,8 +477,9 @@ WebSocketを使ったリアルタイム機能：
 
 **症状**: 同じテストが成功したり失敗したりする
 
-**原因と解決方法**:
-```typescript
+以下は、テストランナーとアプリケーションの`createUser`を利用する部分の抜粋です。
+
+```typescript excerpt
 // 問題のあるテスト
 test('user creation', async () => {
   const user = await createUser({ name: 'Test User' });
@@ -502,8 +503,9 @@ test('user creation', async () => {
 
 **症状**: 長時間実行でメモリ使用量が増加
 
-**解決方法**:
-```typescript
+以下は、Reactコンポーネント内でイベントとタイマーを解除する処理の抜粋です。
+
+```typescript excerpt
 // リスナーのクリーンアップ
 useEffect(() => {
   const handleResize = () => {
@@ -531,8 +533,11 @@ useEffect(() => {
 
 **症状**: 接続プールの枯渇
 
-**解決方法**:
-```typescript
+以下は、`pg`を導入したサーバーで接続を返却する処理の抜粋です。
+
+```typescript excerpt
+import { Pool } from 'pg';
+
 // 接続プールの適切な管理
 const pool = new Pool({
   max: 20,
@@ -540,13 +545,14 @@ const pool = new Pool({
   connectionTimeoutMillis: 2000,
 });
 
-// 必ずクライアントを解放
-const client = await pool.connect();
-try {
-  const result = await client.query('SELECT * FROM users');
-  return result.rows;
-} finally {
-  client.release();
+async function loadUsers() {
+  const client = await pool.connect();
+  try {
+    const result = await client.query('SELECT * FROM users');
+    return result.rows;
+  } finally {
+    client.release();
+  }
 }
 ```
 

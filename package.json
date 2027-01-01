@@ -31,6 +31,7 @@
   "author": "Kiro Tutorial Team",
   "license": "MIT",
   "devDependencies": {
+    "@types/react": "18.3.24",
     "github-slugger": "1.5.0",
     "http-server": "^14.1.1",
     "markdown-it": "14.1.1",

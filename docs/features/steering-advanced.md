@@ -517,7 +517,9 @@ try {
 ```
 
 ### 悪い例
-```typescript
+ルートハンドラー内の抜粋です。
+
+```typescript excerpt
 const user = await userService.getUser(id);
 res.json(user);  // エラーハンドリングなし
 ```

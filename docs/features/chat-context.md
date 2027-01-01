@@ -464,10 +464,13 @@ userServiceに関連するファイルを全て教えてください。
 
 ### 1. 動的コンテキスト生成
 
-```typescript
+Gitリポジトリのルートで、6件以上のコミットがあるブランチ上でNode.jsから実行します。
+
+```javascript
+const { execFileSync } = require('node:child_process');
+
 // スクリプトでコンテキストを生成
-const recentFiles = execSync('git diff --name-only HEAD~5')
-  .toString()
+const recentFiles = execFileSync('git', ['diff', '--name-only', 'HEAD~5'], { encoding: 'utf8' })
   .split('\n')
   .filter(f => f.endsWith('.ts'))
   .map(f => `#File ${f}`)

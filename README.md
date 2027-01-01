@@ -274,6 +274,16 @@
 
 Pull Requestやフィードバックをお気軽にお送りください！
 
+教材を更新したら、リポジトリのルートで検証を実行します。
+
+```bash
+npm ci
+npm run validate
+npm run test:validators
+```
+
+コピーして使うJSONは`json`、注釈や省略を含む説明用の抜粋は`json excerpt`と指定します。TypeScriptは通常、構文と型の両方を検査します。既存アプリの型や設定を前提とする抜粋には`typescript excerpt`を指定し、構文を検査します。
+
 ---
 
 **📝 最終更新**: 2025年11月  

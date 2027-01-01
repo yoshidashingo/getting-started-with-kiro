@@ -152,7 +152,7 @@ class CodeSampleTester {
                 case 'typescript':
                 case 'ts':
                 case 'tsx':
-                    await this.testTypeScript(code, filePath, language.toLowerCase() === 'tsx');
+                    await this.testTypeScript(code, filePath, language === 'tsx', block.kind === 'excerpt');
                     break;
                 case 'json':
                     if (block.kind === 'excerpt') {
@@ -215,7 +215,7 @@ class CodeSampleTester {
     /**
      * 固定したTypeScriptで構文と型を検証する
      */
-    async testTypeScript(code, filePath, jsx) {
+    async testTypeScript(code, filePath, jsx, excerpt) {
         let ts;
         try {
             ts = require('typescript');
@@ -235,10 +235,16 @@ class CodeSampleTester {
                 moduleResolution: ts.ModuleResolutionKind.Bundler,
                 jsx: ts.JsxEmit.Preserve,
                 strict: true,
-                noEmit: true
+                noEmit: true,
+                noLib: excerpt,
+                noResolve: excerpt,
+                typeRoots: [path.resolve(__dirname, '../node_modules/@types')],
+                types: jsx && !excerpt ? ['react'] : []
             });
             const syntax = program.getSyntacticDiagnostics();
-            const types = [...program.getOptionsDiagnostics(), ...program.getGlobalDiagnostics(), ...program.getSemanticDiagnostics()];
+            const types = excerpt ? [] : [
+                ...program.getOptionsDiagnostics(), ...program.getGlobalDiagnostics(), ...program.getSemanticDiagnostics()
+            ];
             const diagnosticHost = {
                 getCurrentDirectory: () => this.tempDir,
                 getCanonicalFileName: name => name === tempFile ? filePath : name,
@@ -251,7 +257,8 @@ class CodeSampleTester {
             }
             if (!syntax.length && !types.length) {
                 this.results.passed++;
-                console.log('  ✅ TypeScript構文・型チェック合格');
+                console.log(excerpt ? `  ✅ ${filePath}: TypeScript抜粋の構文チェック合格`
+                    : '  ✅ TypeScript構文・型チェック合格');
             }
         } finally {
             if (fs.existsSync(tempFile)) {
@@ -315,11 +322,14 @@ class CodeSampleTester {
                 if (trimmed === '') continue;
                 
                 // 危険なコマンドをチェック
-                const dangerousCommands = ['rm -rf /', 'sudo rm', 'format', 'del /f'];
+                const dangerousCommands = ['rm -rf /', 'sudo rm', 'del /f'];
                 for (const dangerous of dangerousCommands) {
                     if (trimmed.includes(dangerous)) {
                         throw new Error(`危険なコマンドが検出されました: ${dangerous}`);
                     }
+                }
+                if (/(?:^|[;&|]\s*)format(?=\s|$)/i.test(trimmed)) {
+                    throw new Error('危険なコマンドが検出されました: format');
                 }
             }
             
@@ -471,6 +481,11 @@ class CodeSampleTester {
             
             if (!htmlContent.includes('<!DOCTYPE html>')) {
                 console.log(`  ⚠️  DOCTYPE宣言が見つかりません`);
+            }
+
+            for (const file of fs.readdirSync(projectPath).filter(file => file.endsWith('.js'))) {
+                const script = path.join(projectPath, file);
+                await this.testJavaScript(fs.readFileSync(script, 'utf-8'), script);
             }
 
             this.results.passed++;

@@ -659,7 +659,9 @@ Closes #456
 
 ### E2Eテストの実装例
 
-```typescript
+Playwrightと`baseURL`を設定済みで、例のログインユーザー、タスク、`data-testid`があるプロジェクトのテストファイルです。
+
+```typescript excerpt
 // tests/e2e/task-filtering.spec.ts
 import { test, expect } from '@playwright/test';
 
