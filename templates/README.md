@@ -19,27 +19,17 @@
   - セキュリティガイドライン
 
 ### CI/CD設定
-- [`cicd/`](cicd/) - 継続的インテグレーション・デプロイメント
-  - GitHub Actions ワークフロー
-  - Docker設定
-  - AWS デプロイメント
-  - テスト設定
-
-### 開発環境
-- [`development/`](development/) - 開発環境設定
-  - VS Code設定
-  - ESLint/Prettier設定
-  - TypeScript設定
-  - パッケージ管理
+- [基本のGitHub Actions](cicd/github-actions/basic-ci.yml) と[導入方法](cicd/)
 
 ## 🚀 使用方法
 
 ### 1. テンプレートのコピー
 
 ```bash
-# 必要なテンプレートをプロジェクトにコピー
-cp templates/mcp/basic-mcp.json .kiro/settings/mcp.json
-cp templates/steering/project-basics.md .kiro/steering/
+mkdir -p .kiro/settings .kiro/steering
+# 既存設定があれば上書きせず差分を確認
+cp -i templates/mcp/basic-mcp.json .kiro/settings/mcp.json
+cp -i templates/steering/project-basics.md .kiro/steering/
 ```
 
 ### 2. プロジェクトに合わせてカスタマイズ
@@ -50,7 +40,7 @@ cp templates/steering/project-basics.md .kiro/steering/
 
 ```bash
 # MCP設定の確認
-cat .kiro/settings/mcp.json
+python3 -m json.tool .kiro/settings/mcp.json > /dev/null
 
 # Steeringファイルの確認
 ls -la .kiro/steering/
@@ -60,37 +50,12 @@ ls -la .kiro/steering/
 
 ### プロジェクトタイプ別推奨テンプレート
 
-#### Webアプリケーション開発
-```
-✅ mcp/web-development.json
-✅ steering/web-app-standards.md
-✅ cicd/web-app-pipeline.yml
-✅ development/web-dev-config/
-```
-
-#### API開発
-```
-✅ mcp/api-development.json
-✅ steering/api-standards.md
-✅ cicd/api-pipeline.yml
-✅ development/api-dev-config/
-```
-
-#### フロントエンド開発
-```
-✅ mcp/frontend-development.json
-✅ steering/frontend-standards.md
-✅ cicd/frontend-pipeline.yml
-✅ development/frontend-config/
-```
-
-#### モバイルアプリ開発
-```
-✅ mcp/mobile-development.json
-✅ steering/mobile-standards.md
-✅ cicd/mobile-pipeline.yml
-✅ development/mobile-config/
-```
+| 目的 | 出発点 | 調整する項目 |
+|---|---|---|
+| Webアプリの開発 | [Web開発用MCP](mcp/web-development.json) | 有効にするサーバーと権限を絞る |
+| APIやモバイルの開発 | [MCPのひな形](mcp/basic-mcp-template.json) | 自分の環境に必要なコマンドと引数を設定 |
+| フロントエンドの規約 | [条件付きSteering](steering/conditional-template.md) | 対象のファイルパターンを指定 |
+| Node.jsの自動テスト | [基本CI](cicd/github-actions/basic-ci.yml) | テスト名とNode.jsの版を合わせる |
 
 ### チーム規模別推奨設定
 
@@ -155,7 +120,7 @@ find .kiro/ -type f -name "*.md" -o -name "*.json" | xargs sed -i "s|\[REPOSITOR
 - [MCP設定ガイド](mcp/README.md)
 - [Steeringファイルガイド](steering/README.md)
 - [CI/CD設定ガイド](cicd/README.md)
-- [開発環境設定ガイド](development/README.md)
+- [Webアプリのセットアップ例](../examples/webapp-backup/README.md#セットアップ手順)
 
 ## 🤝 貢献
 

@@ -4,21 +4,9 @@ Model Context Protocol（MCP）の設定テンプレート集です。プロジ�
 
 ## 📁 テンプレート一覧
 
-### 基本設定
-- [`basic-mcp.json`](basic-mcp.json) - 最小限のMCP設定
-- [`standard-mcp.json`](standard-mcp.json) - 標準的な開発環境用設定
-- [`enterprise-mcp.json`](enterprise-mcp.json) - エンタープライズ環境用設定
-
-### 開発タイプ別設定
-- [`web-development.json`](web-development.json) - Webアプリケーション開発用
-- [`api-development.json`](api-development.json) - API開発用
-- [`frontend-development.json`](frontend-development.json) - フロントエンド開発用
-- [`mobile-development.json`](mobile-development.json) - モバイルアプリ開発用
-
-### クラウドプロバイダー別設定
-- [`aws-focused.json`](aws-focused.json) - AWS中心の開発環境
-- [`azure-focused.json`](azure-focused.json) - Azure中心の開発環境
-- [`gcp-focused.json`](gcp-focused.json) - Google Cloud中心の開発環境
+- [basic-mcp.json](basic-mcp.json) はAWSドキュメントを調べる最小構成です。
+- [web-development.json](web-development.json) はWeb開発向けです。
+- [basic-mcp-template.json](basic-mcp-template.json) は別のAPIやクラウドサービス向けに自分で設定を作るひな形です。
 
 ## 🚀 使用方法
 
@@ -27,11 +15,9 @@ Model Context Protocol（MCP）の設定テンプレート集です。プロジ�
 プロジェクトに最適なテンプレートを選択：
 
 ```bash
-# Webアプリケーション開発の場合
-cp templates/mcp/web-development.json .kiro/settings/mcp.json
-
-# API開発の場合
-cp templates/mcp/api-development.json .kiro/settings/mcp.json
+mkdir -p .kiro/settings
+# 既存設定がある場合は上書きを断り、必要なサーバーだけを追加する
+cp -i templates/mcp/web-development.json .kiro/settings/mcp.json
 ```
 
 ### 2. 設定のカスタマイズ
@@ -78,18 +64,9 @@ cat .kiro/settings/mcp.json | python -m json.tool
 - 個人プロジェクト
 - プロトタイプ開発
 
-### standard-mcp.json
-一般的な開発プロジェクトに適した標準設定。
+### basic-mcp-template.json
 
-**含まれるMCPサーバー:**
-- AWS Documentation MCP
-- GitHub MCP
-- Playwright MCP
-
-**適用場面:**
-- チーム開発
-- 商用プロジェクト
-- 継続的な開発
+サーバー名や起動コマンドを自分の環境に合わせます。認証情報はファイルに直書きせず、接続先と許可する操作を確認してから有効にします。
 
 ### web-development.json
 Webアプリケーション開発に特化した設定。

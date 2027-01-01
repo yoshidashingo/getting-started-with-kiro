@@ -292,7 +292,7 @@ PUT    /api/projects/:id   # プロジェクト更新
 DELETE /api/projects/:id   # プロジェクト削除
 ```
 
-詳細なAPI仕様は [docs/api.md](docs/api.md) を参照してください。
+APIの変更時は [バックエンド](backend/) のルート定義と上の一覧を照合してください。
 
 ## デプロイメント
 
@@ -310,21 +310,7 @@ DELETE /api/projects/:id   # プロジェクト削除
 
 ### デプロイ手順
 
-1. **インフラ構築**
-   ```bash
-   cd infrastructure/terraform
-   terraform init
-   terraform plan
-   terraform apply
-   ```
-
-2. **アプリケーションデプロイ**
-   ```bash
-   # GitHub Actionsによる自動デプロイ
-   git push origin main
-   ```
-
-詳細なデプロイ手順は [docs/deployment.md](docs/deployment.md) を参照してください。
+[デプロイ用ワークフロー](.github/workflows/deploy.yml)の起動条件と対象環境を確認してください。上の構成は設計例です。インフラの構築、認証設定、費用の承認が済むまで実環境への反映は行いません。
 
 ## 監視とログ
 
@@ -452,5 +438,5 @@ npm run logs
 
 - [Kiroチュートリアル](../../README.md)
 - [第2章: 本格的なアプリを作ろう](../../docs/chapter2/)
-- [API仕様書](docs/api.md)
-- [デプロイメントガイド](docs/deployment.md)
+- [API仕様書](#api仕様)
+- [デプロイメントガイド](#デプロイメント)
