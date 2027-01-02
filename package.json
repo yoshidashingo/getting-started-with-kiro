@@ -4,6 +4,7 @@
   "description": "Kiro Tutorial Documentation and Samples",
   "main": "index.js",
   "scripts": {
+    "build:site": "node scripts/build-site.js",
     "validate": "npm run validate:footers && npm run validate:docs && npm run validate:code && npm run validate:procedures",
     "docs:footer": "node scripts/update-footers.js",
     "validate:footers": "node scripts/update-footers.js --check",
@@ -11,7 +12,7 @@
     "validate:code": "node scripts/test-code-samples.js",
     "validate:procedures": "node scripts/validate-procedures.js",
     "test:validators": "node scripts/test-validators.js",
-    "test": "npm run test:validators && node --test examples/notification/notification.test.mjs && npm run validate",
+    "test": "npm run test:validators && node --test examples/notification/notification.test.mjs && npm run validate && npm run build:site",
     "build": "echo 'Building documentation...' && npm run validate",
     "serve": "python3 -m http.server 8000 --bind 127.0.0.1",
     "serve:node": "http-server -a 127.0.0.1 -p 8000",
