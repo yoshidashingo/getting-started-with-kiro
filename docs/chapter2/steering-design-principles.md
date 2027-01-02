@@ -258,6 +258,9 @@ ESLintを導入済みのプロジェクトでは、`eslint.config.mjs`の配列�
 export default [
   {
     files: ['src/**/*.{js,jsx,ts,tsx}'],
+    languageOptions: {
+      parserOptions: { ecmaFeatures: { jsx: true } },
+    },
     rules: {
       'max-lines-per-function': ['error', 50],
       'max-depth': ['error', 3],
@@ -275,6 +278,15 @@ Kiroがファイルを変更するたびに検査するには、`.kiro/hooks/lin
     {
       "name": "Lint after change",
       "trigger": "PostFileSave",
+      "matcher": "^src/.*\\.(js|jsx|ts|tsx)$",
+      "action": {
+        "type": "command",
+        "command": "npx eslint src 1>&2"
+      }
+    },
+    {
+      "name": "Lint after create",
+      "trigger": "PostFileCreate",
       "matcher": "^src/.*\\.(js|jsx|ts|tsx)$",
       "action": {
         "type": "command",

@@ -127,12 +127,16 @@ Kiroの基礎ファイル（`product.md`、`tech.md`、`structure.md`）を生�
 export PROJECT_NAME="my-project"
 export TEAM_NAME="dev-team"
 export TECH_STACK="React + Node.js"
+export LINT_COMMAND="npm run lint"
+export TEST_COMMAND="npm test"
 
 # .kiro/steering/ 内の全ファイルを対象に置換
 find .kiro/steering -name "*.md" -exec perl -pi -e '
   s/\[PROJECT_NAME\]/$ENV{PROJECT_NAME}/g;
   s/\[TEAM_NAME\]/$ENV{TEAM_NAME}/g;
   s/\[TECH_STACK\]/$ENV{TECH_STACK}/g;
+  s/\[LINT_COMMAND\]/$ENV{LINT_COMMAND}/g;
+  s/\[TEST_COMMAND\]/$ENV{TEST_COMMAND}/g;
 ' {} +
 ```
 
