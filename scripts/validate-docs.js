@@ -66,7 +66,7 @@ class DocumentValidator {
                 
                 if (stat.isDirectory()) {
                     // 除外ディレクトリをスキップ
-                    if (!['node_modules', '.git', 'dist', 'build'].includes(item)) {
+                    if (!['node_modules', '.git', 'dist', 'build', '_site'].includes(item)) {
                         searchDir(fullPath);
                     }
                 } else if (item.endsWith('.md')) {

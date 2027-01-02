@@ -6,3 +6,6 @@
 
 # npmで復元する依存関係
 node_modules/
+
+# npm run build:site の出力
+_site/

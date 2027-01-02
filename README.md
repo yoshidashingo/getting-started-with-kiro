@@ -231,6 +231,8 @@
 
 `docs/`のページを変更したら、`npm run docs:footer`で末尾のフッター（進み具合、読む時間の目安、前後のページ）を更新します。ページの追加や並べ替えは`scripts/update-footers.js`の一覧を編集します。
 
+GitHubはMarkdown内のCSSを取り除くため、装飾したフッターやダークモードはGitHub Pages版で表示します。`npm run build:site`で`_site/`にHTMLを作り、`npm run serve`を実行して`http://127.0.0.1:8000/_site/`で確認します。見た目は`site-assets/style.css`を編集します。公開するには、リポジトリの Settings > Pages で Source を「GitHub Actions」にします。
+
 Node.js 22 以降でリポジトリのルートから `npm ci`、`npm test` の順に実行します。検証器の回帰テスト、通知先の演習、文書、コード例、手順を順に検査します。個別に確認するときは `npm run test:validators`、`npm run validate:docs`、`npm run validate:code`、`npm run validate:procedures` を使えます。
 
 説明用の抜粋にはコードフェンスの言語の後ろに `excerpt` を付けます。TypeScriptの抜粋は構文を検査し、独立した実行例は型も確認します。JSONの抜粋はそのまま設定ファイルへ貼り付けられません。スキップ件数や、外部サイトへの接続を確認できなかった警告も確認してください。
