@@ -52,6 +52,8 @@ inclusion: manual
 
 ファイル名が`mvp-guide.md`なら、チャットで`#mvp-guide`または`/mvp-guide`と入力して呼び出します。
 
+Kiroの基礎ファイル（`product.md`、`tech.md`、`structure.md`）を生成済みの場合は、コピーしたファイルから重複する項目を削除してください。基礎ファイルの作り方は[Steeringファイルに設計原則を定義しよう](../../docs/chapter2/steering-design-principles.md)にあります。
+
 ## 📋 コピー後に書き込む内容の例
 
 ### project-basics.md

@@ -113,6 +113,8 @@ fileMatchPattern: 'src/**/*.tsx'
 ```
 
 - **ファイル参照**: `#[[file:docs/openapi.yaml]]`のように、ワークスペースのルートからのパスを書きます。
+- **カスタムエージェント**: Steeringは自動では読み込まれません。`resources`に`file://.kiro/steering/**/*.md`を追加します。
+- **CLIの版**: V1とV2では、`fileMatch`と`manual`のファイルは読み込まれません。
 
 > 📖 **詳細**: [Steering高度な使用方法ガイド](../features/steering-advanced.md)
 
@@ -238,7 +240,7 @@ ls -la filename
 ---
 
 - **困ったとき** 1 / 2 ■□
-- **読む時間の目安** 約8分（演習を除く）
+- **読む時間の目安** 約9分（演習を除く）
 
 | 前のページ | 目次 | 次のページ |
 |:---|:---:|---:|
