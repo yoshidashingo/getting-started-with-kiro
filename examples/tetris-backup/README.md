@@ -100,6 +100,8 @@ npx http-server -a 127.0.0.1 -p 8000
 - ピースの生成・移動・回転では`createRandomPiece`、`spawnNewPiece`、`movePiece`、`rotatePiece`を使います。
 - `checkCollision`で衝突を判定し、`placePiece`、`clearLines`、`updateScore`で盤面とスコアを更新します。描画は`gameLoop`から`draw`を呼び出します。
 
+- `window.getTetrisState()`は、現在のピースの列（`x`）、行（`y`）、形（`shape`）と、一時停止中か（`paused`）を返します。[自動テスト](../../docs/chapter1/playwright-mcp-testing.md)で、Canvasに描かれた盤面の代わりに読み取ります。
+
 ### 主要な定数とデータ構造
 
 ```javascript
