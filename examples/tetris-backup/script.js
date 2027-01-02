@@ -586,5 +586,13 @@ class TetrisGame {
 
 // ページ読み込み完了後にゲーム開始
 document.addEventListener('DOMContentLoaded', () => {
-    new TetrisGame();
+    const game = new TetrisGame();
+
+    // テスト用: Canvasからは読めない状態のコピーを返す（ゲームは変更できない）
+    window.getTetrisState = () => ({
+        x: game.currentPiece.x,
+        y: game.currentPiece.y,
+        shape: game.currentPiece.shape.map(row => [...row]),
+        paused: game.gamePaused
+    });
 });

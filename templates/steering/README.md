@@ -4,7 +4,7 @@
 
 ## 📁 テンプレート一覧
 
-- [project-basics.md](project-basics.md) でプロジェクトの目的と制約を共有します。
+- [project-basics.md](project-basics.md) で、プロジェクト固有の決定とその理由を共有します。
 - [always-included-template.md](always-included-template.md) に常に守る規約を書きます。
 - [conditional-template.md](conditional-template.md) でTypeScriptやReactの規約を対象ファイルに絞ります。
 - [manual-template.md](manual-template.md) はデプロイなど、必要な作業のときだけ呼び出す手順書です。
@@ -57,13 +57,18 @@ Kiroの基礎ファイル（`product.md`、`tech.md`、`structure.md`）を生�
 ## 📋 コピー後に書き込む内容の例
 
 ### project-basics.md
-プロジェクトの基本方針と開発哲学を定義。
+プロジェクト固有の決定と理由を定義。毎回読み込まれるため、短く保ちます。
 
 **含まれる内容:**
-- 開発哲学
-- 技術スタック
-- 品質基準
-- チーム規約
+- 決めたことと、その理由
+- 変えてはいけないこと
+- 人に確認してから進めること
+- 作業を終える前に実行するコマンド
+
+**含めない内容:**
+- 技術スタック（`tech.md`に書く）
+- 機能ごとの要件と実装の順番（`.kiro/specs/`に書く）
+- 関数の長さなど、機械で判定できる規則の値（リンターの設定に書く）
 
 **適用場面:**
 - プロジェクト開始時
@@ -109,6 +114,8 @@ Kiroの基礎ファイル（`product.md`、`tech.md`、`structure.md`）を生�
 [DEPLOYMENT_ENV]   → デプロイ環境
 [CODE_STYLE]       → コードスタイル
 [TEST_FRAMEWORK]   → テストフレームワーク
+[LINT_COMMAND]     → リンターを実行するコマンド
+[TEST_COMMAND]     → テストを実行するコマンド
 ```
 
 ### 一括置換スクリプト
@@ -120,12 +127,16 @@ Kiroの基礎ファイル（`product.md`、`tech.md`、`structure.md`）を生�
 export PROJECT_NAME="my-project"
 export TEAM_NAME="dev-team"
 export TECH_STACK="React + Node.js"
+export LINT_COMMAND="npm run lint"
+export TEST_COMMAND="npm test"
 
 # .kiro/steering/ 内の全ファイルを対象に置換
 find .kiro/steering -name "*.md" -exec perl -pi -e '
   s/\[PROJECT_NAME\]/$ENV{PROJECT_NAME}/g;
   s/\[TEAM_NAME\]/$ENV{TEAM_NAME}/g;
   s/\[TECH_STACK\]/$ENV{TECH_STACK}/g;
+  s/\[LINT_COMMAND\]/$ENV{LINT_COMMAND}/g;
+  s/\[TEST_COMMAND\]/$ENV{TEST_COMMAND}/g;
 ' {} +
 ```
 
@@ -213,12 +224,11 @@ ls -la docs/api-spec.yaml
 
 ```markdown
 # 効果測定指標
-- コードレビュー指摘事項の減少
-- 開発速度の向上
-- バグ発生率の低下
-- チーム内認識の統一度
-- 新メンバーのオンボーディング時間短縮
+- 同じ依頼を、ルールを足す前後で3回ずつ試したときの合格の回数
+- コードレビューで、同じ指摘が繰り返された回数
 ```
+
+比べ方は[ルールの効果を比べる演習](../../docs/chapter2/steering-design-principles.md#73-演習-ルールの効果を比べる約20分)にあります。効果のないルールは削除します。
 
 ### 改善サイクル
 
