@@ -15,6 +15,8 @@ Steeringファイルは、Kiroの動作をカスタマイズし、プロジェ�
 └── deployment-procedures.md # 手動で呼び出す
 ```
 
+`product.md`、`tech.md`、`structure.md`は、Kiroの基礎ファイルの名前です。作り方と、`AGENTS.md`やSkillsとの使い分けは、[Steeringファイルに設計原則を定義しよう](../chapter2/steering-design-principles.md)で説明しています。
+
 ファイル名は自由です。適用方法はファイル名ではなく、次のfront matterで決まります。全プロジェクトに適用するファイルは`~/.kiro/steering/`に置きます。
 
 ### Front-matter設定
@@ -160,6 +162,10 @@ inclusion: always
 | `.kiro/steering/coding-standards.md` | `#[[file:.kiro/steering/coding-standards.md]]` |
 
 `~/.kiro/steering/`に置いたグローバルなファイルでは、`~/.kiro/steering/`からのパスを書きます。
+
+`AGENTS.md`に書いた参照は、その`AGENTS.md`があるフォルダからのパスになります。
+
+Kiro IDEとCLI V3では、`#[[file:docs/openapi.yaml:12-28]]`のように行の範囲を指定したり、`#[[folder:config]]`でフォルダ直下の一覧を読み込んだりできます。
 
 参照したファイルの内容はAIモデルに渡されます。`.env`などの秘密情報を含むファイルは参照しないでください。
 
@@ -551,6 +557,8 @@ head -5 .kiro/steering/your-file.md
 
 `fileMatch`のファイルは、対象のファイルを`#file`で渡してから適用を確かめます。
 
+[カスタムエージェント](https://kiro.dev/docs/custom-agents/)では、`resources`に`file://.kiro/steering/**/*.md`を追加しないとSteeringが読み込まれません。CLIのV1とV2では、`fileMatch`と`manual`のファイルは読み込まれません。
+
 ### 問題2: ファイル参照が解決されない
 
 **確認項目:**
@@ -564,6 +572,7 @@ ls -la docs/openapi.yaml
 
 **原因と対策:**
 
+- 自分で書いた`always`のファイルが1つで40,000文字、合計で100,000文字を超えると警告が出る（IDE、Kiro for VS Code、CLI V3）
 - ファイルが大きい場合は分割する
 - 参照しているファイルが大きい場合は、必要な部分だけを別ファイルに抜き出す
 - 常に適用するファイルが多い場合は、`fileMatch`や`manual`に変える
@@ -596,7 +605,7 @@ Steering高度な使用方法により：
 ---
 
 - **機能リファレンス** 4 / 6 ■■■■□□
-- **読む時間の目安** 約6分（演習を除く）
+- **読む時間の目安** 約7分（演習を除く）
 
 | 前のページ | 目次 | 次のページ |
 |:---|:---:|---:|

@@ -153,7 +153,7 @@ gh pr create
 
 ### 3.3 自動で検査する
 
-`scripts/validate-steering.sh`を作ります。必須のファイル、先頭行、参照先を検査します。
+`scripts/validate-steering.sh`を作ります。必須のファイル、先頭行、参照先を検査します。front matterは省略できますが、このスクリプトでは、適用条件が一目で分かるように全ファイルに付ける決まりにしています。Kiroが生成した基礎ファイルにfront matterがなければ、追加してください。
 
 ```bash
 #!/bin/bash
@@ -174,8 +174,13 @@ while IFS= read -r file; do
   [ "$(head -n 1 "$file")" = "---" ] || fail "$file の1行目が --- ではありません"
 
   while IFS= read -r ref; do
+    ref=$(printf '%s' "$ref" | sed -E 's/:[0-9]+(-[0-9]+)?$//')  # 行の指定を外す
     [ -f "$ref" ] || fail "$file が参照する $ref がありません"
   done < <(sed -n 's/.*#\[\[file:\([^]]*\)\]\].*/\1/p' "$file")
+
+  while IFS= read -r dir; do
+    [ -d "$dir" ] || fail "$file が参照するフォルダ $dir がありません"
+  done < <(sed -n 's/.*#\[\[folder:\([^]]*\)\]\].*/\1/p' "$file")
 done < <(find .kiro/steering -name '*.md' -type f)
 
 [ "$status" -eq 0 ] && echo "検証が完了しました"
